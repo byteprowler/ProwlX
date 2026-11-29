@@ -1,0 +1,145 @@
+@import "tailwindcss";
+
+@theme {
+  --color-abyss: #030305;
+  --color-obsidian: #0B0A10;
+  --color-obsidian-elevated: #12101A;
+  --color-prowl-violet: #7C3AED;
+  --color-phantom-violet: #A855F7;
+  --color-spectral-violet: #C084FC;
+  --color-predator-gold: #D4AF37;
+  --color-moonlight: #E8E8F0;
+  --color-shadow-grey: #777484;
+
+  --font-display: "Sora", sans-serif;
+  --font-heading: "Space Grotesk", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --bg-abyss: #030305;
+    --bg-obsidian: #0B0A10;
+    --bg-elevated: #12101A;
+    --accent-violet: #7C3AED;
+    --accent-phantom: #A855F7;
+    --accent-spectral: #C084FC;
+    --accent-gold: #D4AF37;
+    --text-primary: #E8E8F0;
+    --text-muted: #777484;
+    --hairline: rgba(232, 232, 240, 0.08);
+    --hairline-violet: rgba(168, 85, 247, 0.24);
+  }
+
+  html {
+    background-color: #030305;
+    color: #E8E8F0;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  body {
+    background-color: #030305;
+    color: #E8E8F0;
+    min-height: 100dvh;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  #root {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: "Space Grotesk", sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  .font-display {
+    font-family: "Sora", sans-serif;
+  }
+
+  .font-heading {
+    font-family: "Space Grotesk", sans-serif;
+  }
+
+  .font-mono-tabular {
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Custom nocturnal scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #030305;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(119, 116, 132, 0.35);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(124, 58, 237, 0.65);
+  }
+
+  /* Accessible focus indicators */
+  :focus-visible {
+    outline: 2px solid #A855F7;
+    outline-offset: 2px;
+  }
+}
+
+/* Subtle nocturnal surface grid */
+.bg-nocturnal-grid {
+  background-image:
+    linear-gradient(to right, rgba(232, 232, 240, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 232, 240, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Marquee animation for market ticker */
+@keyframes prowl-ticker {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-prowl-ticker {
+  animation: prowl-ticker 42s linear infinite;
+}
+
+.animate-prowl-ticker:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-prowl-ticker {
+    animation: none;
+  }
+}

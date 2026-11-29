@@ -1,0 +1,6 @@
+{
+  "name": "ProwlX",
+  "description": "ProwlX — Value Never Sleeps. Nocturnal digital asset exchange for cryptocurrency and digital gift cards with direct NGN settlement.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
