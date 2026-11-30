@@ -428,8 +428,8 @@ const SceneDirectorController: React.FC<{
     <pointLight
       ref={localLightRef}
       position={[2.45, 0.9, 2.7]}
-      intensity={1.45}
-      distance={5.2}
+      intensity={0.62}
+      distance={4.8}
       decay={2}
       color="#F59E0B"
     />
@@ -642,7 +642,7 @@ export const UniverseCanvas: React.FC = () => {
           powerPreference: 'high-performance',
           alpha: false,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.06,
+          toneMappingExposure: 0.96,
         }}
         onCreated={({ gl, scene }) => {
           scene.fog = new THREE.FogExp2('#05040A', 0.028);
@@ -678,11 +678,11 @@ export const UniverseCanvas: React.FC = () => {
           postProcessingActive={postProcessingActive}
         />
 
-        {/* Balanced warm champagne key + cool violet/cyan nocturnal studio 3-point lighting */}
-        <hemisphereLight args={['#E2E8F0', '#090714', 0.68]} />
-        <directionalLight position={[4.5, 5.2, 6.0]} intensity={1.95} color="#FFF7ED" />
-        <directionalLight position={[-5.5, -2.0, -3.5]} intensity={1.4} color="#8B5CF6" />
-        <directionalLight position={[0, -4.5, 3.0]} intensity={0.48} color="#38BDF8" />
+        {/* Controlled nocturnal 3-point studio lighting preserving dark contrast */}
+        <hemisphereLight args={['#7E86A8', '#05040A', 0.24]} />
+        <directionalLight position={[4.5, 5.2, 5.5]} intensity={1.12} color="#FFF4E6" />
+        <directionalLight position={[-5.5, 1.2, -4.2]} intensity={0.85} color="#8B5CF6" />
+        <directionalLight position={[0, -4.5, 2.5]} intensity={0.22} color="#38BDF8" />
 
         <AtmosphereBackdrop
           choreographyRef={choreographyRef}
@@ -745,7 +745,7 @@ export const UniverseCanvas: React.FC = () => {
           qualityTier={qualityTier}
         />
 
-        <PostProcessingRig enabled={postProcessingActive} />
+        {postProcessingActive && <PostProcessingRig enabled={postProcessingActive} />}
       </Canvas>
     </div>
   );

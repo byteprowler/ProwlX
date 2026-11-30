@@ -73,9 +73,9 @@ const QUALITY_TIER_CONFIGS: Record<RenderingQualityTier, QualityTierConfig> = {
     enableNormalMaps: true,
     enableRoughnessMaps: true,
     enableCustomShaders: true,
-    enableEthTransmission: true,
-    enablePostProcessing: true,
-    pmremBlurSigma: 0.032,
+    enableEthTransmission: false,
+    enablePostProcessing: false,
+    pmremBlurSigma: 0.042,
   },
   standard: {
     tier: 'standard',
@@ -93,7 +93,7 @@ const QUALITY_TIER_CONFIGS: Record<RenderingQualityTier, QualityTierConfig> = {
     enableCustomShaders: true,
     enableEthTransmission: false,
     enablePostProcessing: false,
-    pmremBlurSigma: 0.04,
+    pmremBlurSigma: 0.046,
   },
   performance: {
     tier: 'performance',

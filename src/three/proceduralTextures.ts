@@ -182,37 +182,37 @@ function drawRadialGuillocheDetail(
   const s = size / 512;
 
   ctx.save();
-  // Fine concentric lathe grooves across coin medallion field
-  for (let r = 68 * s; r < 236 * s; r += 3.5 * s) {
-    const shade = Math.round(ringIntensity + Math.sin(r * 0.45) * 18);
+  // Delicate concentric machined grain across medallion field (no harsh banding)
+  for (let r = 72 * s; r < 236 * s; r += 2.2 * s) {
+    const shade = Math.round(ringIntensity + Math.sin(r * 0.65) * 9);
     ctx.strokeStyle = `rgba(${shade}, ${shade}, ${shade}, ${streakAlpha})`;
-    ctx.lineWidth = 1.15 * s;
+    ctx.lineWidth = 0.9 * s;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Subtle anisotropic brushed rays
-  for (let i = 0; i < 140; i++) {
-    const angle = (i / 140) * Math.PI * 2;
-    const tone = i % 2 === 0 ? 255 : 0;
-    ctx.strokeStyle = `rgba(${tone}, ${tone}, ${tone}, 0.035)`;
-    ctx.lineWidth = 1.4 * s;
+  // Subtle radial brushed micro-variation
+  for (let i = 0; i < 120; i++) {
+    const angle = (i / 120) * Math.PI * 2;
+    const tone = i % 2 === 0 ? 225 : 40;
+    ctx.strokeStyle = `rgba(${tone}, ${tone}, ${tone}, 0.018)`;
+    ctx.lineWidth = 1.2 * s;
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(angle) * 28 * s, cy + Math.sin(angle) * 28 * s);
-    ctx.lineTo(cx + Math.cos(angle) * 240 * s, cy + Math.sin(angle) * 240 * s);
+    ctx.moveTo(cx + Math.cos(angle) * 32 * s, cy + Math.sin(angle) * 32 * s);
+    ctx.lineTo(cx + Math.cos(angle) * 236 * s, cy + Math.sin(angle) * 236 * s);
     ctx.stroke();
   }
 
-  // Recessed precision moat & raised outer collar ridge
-  ctx.strokeStyle = 'rgba(20, 20, 20, 0.72)';
-  ctx.lineWidth = 6 * s;
+  // Subtle recessed moat & outer collar
+  ctx.strokeStyle = 'rgba(24, 24, 24, 0.52)';
+  ctx.lineWidth = 5 * s;
   ctx.beginPath();
   ctx.arc(cx, cy, 232 * s, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(242, 242, 242, 0.85)';
-  ctx.lineWidth = 9 * s;
+  ctx.strokeStyle = 'rgba(218, 218, 218, 0.55)';
+  ctx.lineWidth = 7 * s;
   ctx.beginPath();
   ctx.arc(cx, cy, 244 * s, 0, Math.PI * 2);
   ctx.stroke();
@@ -237,12 +237,12 @@ function buildCoinDataMaps(
   bumpCanvas.width = detailSize;
   bumpCanvas.height = detailSize;
   const bCtx = bumpCanvas.getContext('2d')!;
-  bCtx.fillStyle = '#787878';
+  bCtx.fillStyle = '#7C7C7C';
   bCtx.fillRect(0, 0, detailSize, detailSize);
-  drawRadialGuillocheDetail(bCtx, detailSize, 132, 0.14);
+  drawRadialGuillocheDetail(bCtx, detailSize, 128, 0.045);
 
   if (symbol === 'SOL') {
-    bCtx.strokeStyle = '#BDBDBD';
+    bCtx.strokeStyle = '#B0B0B0';
     bCtx.lineWidth = 4 * s;
     bCtx.beginPath();
     bCtx.arc(cx, cy, 212 * s, 0, Math.PI * 2);
@@ -250,32 +250,31 @@ function buildCoinDataMaps(
   } else if (symbol !== 'ETH') {
     bCtx.save();
     bCtx.shadowColor = '#282828';
-    bCtx.shadowBlur = 6 * s;
-    drawCoinEmblemShape(bCtx, symbol, detailSize, 'mask', '#F0F0F0');
+    bCtx.shadowBlur = 5 * s;
+    drawCoinEmblemShape(bCtx, symbol, detailSize, 'mask', '#E8E8E8');
     bCtx.restore();
-    drawCoinEmblemShape(bCtx, symbol, detailSize, 'mask', '#F5F5F5');
+    drawCoinEmblemShape(bCtx, symbol, detailSize, 'mask', '#EDEDED');
   }
 
-  // 2. Roughness Map (linear NoColorSpace: white=rough, dark=polished specular)
+  // 2. Roughness Map (linear NoColorSpace: higher baseline prevents blown-out mirror glare)
   const roughCanvas = document.createElement('canvas');
   roughCanvas.width = detailSize;
   roughCanvas.height = detailSize;
   const rCtx = roughCanvas.getContext('2d')!;
   const isEnamel = symbol === 'USDT' || symbol === 'USDC' || symbol === 'TRX';
-  const baseRoughVal = isEnamel ? '#404040' : symbol === 'XRP' ? '#707070' : '#646464';
+  const baseRoughVal = isEnamel ? '#6A6A6A' : symbol === 'XRP' ? '#848484' : '#787878';
   rCtx.fillStyle = baseRoughVal;
   rCtx.fillRect(0, 0, detailSize, detailSize);
-  drawRadialGuillocheDetail(rCtx, detailSize, isEnamel ? 74 : 112, 0.12);
+  drawRadialGuillocheDetail(rCtx, detailSize, isEnamel ? 105 : 124, 0.04);
 
-  // Polished outer bezel ring (low roughness = bright sharp speculars)
-  rCtx.strokeStyle = '#2A2A2A';
-  rCtx.lineWidth = 14 * s;
+  rCtx.strokeStyle = '#525252';
+  rCtx.lineWidth = 12 * s;
   rCtx.beginPath();
   rCtx.arc(cx, cy, 242 * s, 0, Math.PI * 2);
   rCtx.stroke();
 
   if (symbol !== 'ETH' && symbol !== 'SOL') {
-    drawCoinEmblemShape(rCtx, symbol, detailSize, 'mask', '#242424');
+    drawCoinEmblemShape(rCtx, symbol, detailSize, 'mask', '#565656');
   }
 
   // 3. Dual-Material Metalness Map (linear NoColorSpace: white=conductor, dark=enamel/lacquer)
@@ -423,8 +422,8 @@ export function getCachedCoinTextureSet(
   // Subtle concentric metallic sheen overlay on medallion faces
   if (symbol !== 'ETH') {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 10 * s;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+    ctx.lineWidth = 8 * s;
     ctx.beginPath();
     ctx.arc(cx, cy, 484 * s, 0, Math.PI * 2);
     ctx.stroke();
@@ -461,9 +460,9 @@ export function getCachedCoinTextureSet(
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
 
-      // Subtle champagne specular outer rim collar
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-      ctx.lineWidth = 10 * s;
+      // Restrained metallic outer collar
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 8 * s;
       ctx.beginPath();
       ctx.arc(cx, cy, 484 * s, 0, Math.PI * 2);
       ctx.stroke();
@@ -745,15 +744,15 @@ export function getCachedCardFinishMaps(
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, size, size);
 
-  rCtx.fillStyle = isGloss ? '#4A4A4A' : isMatte ? '#B8B8B8' : '#7A7A7A';
+  rCtx.fillStyle = isGloss ? '#6A6A6A' : isMatte ? '#C8C8C8' : '#969696';
   rCtx.fillRect(0, 0, size, size);
 
-  brCtx.fillStyle = '#A8A8A8';
+  brCtx.fillStyle = '#B4B4B4';
   brCtx.fillRect(0, 0, size, size);
 
   // Subtle deterministic polymer/cardstock micro-grain (kept delicate so art stays clean)
-  const grainCount = isGloss ? Math.floor(size * 4) : Math.floor(size * 10);
-  const grainAlpha = isGloss ? 0.035 : isMatte ? 0.095 : 0.06;
+  const grainCount = isGloss ? Math.floor(size * 3) : Math.floor(size * 8);
+  const grainAlpha = isGloss ? 0.025 : isMatte ? 0.075 : 0.045;
   for (let i = 0; i < grainCount; i++) {
     const x = ((i * 733) % 997) / 997 * size;
     const y = ((i * 419) % 991) / 991 * size;
@@ -761,15 +760,15 @@ export function getCachedCardFinishMaps(
     bCtx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, ${grainAlpha})`;
     bCtx.fillRect(x, y, 2, 2);
 
-    rCtx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, ${grainAlpha * 0.9})`;
+    rCtx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, ${grainAlpha * 0.85})`;
     rCtx.fillRect(x, y, 2, 2);
 
-    brCtx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, 0.075)`;
+    brCtx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, 0.065)`;
     brCtx.fillRect(x, y, 2, 2);
   }
 
-  // Polished bevel frame contrast along card border
-  rCtx.strokeStyle = isGloss ? '#303030' : '#5E5E5E';
+  // Soft beveled frame contrast along card border
+  rCtx.strokeStyle = isGloss ? '#4E4E4E' : '#787878';
   rCtx.lineWidth = Math.max(4, size * 0.03);
   rCtx.strokeRect(4, 4, size - 8, size - 8);
 

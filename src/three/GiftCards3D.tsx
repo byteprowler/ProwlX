@@ -19,10 +19,7 @@ import {
   QualityTierConfig,
   RenderingQualityTier,
 } from '@/src/three/qualityTiers';
-import {
-  applyCardLaminateShader,
-  updateShaderUniforms,
-} from '@/src/three/shaders/materialShaders';
+import { updateShaderUniforms } from '@/src/three/shaders/materialShaders';
 import { getSceneViewportProfile } from '@/src/three/responsiveScene';
 import {
   applyRouteTransitionArc,
@@ -167,19 +164,19 @@ const SinglePhysicalCard: React.FC<{
   const faceOffset = geometry.depth * 0.5 + geometry.bevelThickness + 0.002;
   const hoverSpecDelta =
     material.surfaceFinish === 'high-gloss' || material.surfaceFinish === 'gloss-pearl'
-      ? 0.42
+      ? 0.09
       : material.surfaceFinish === 'pearl-satin'
-        ? 0.34
-        : 0.22;
+        ? 0.07
+        : 0.05;
 
   const mats = useMemo(() => {
     const rimMat = new THREE.MeshPhysicalMaterial({
       color: material.rimColor,
-      metalness: 0.54,
-      roughness: 0.26,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.16,
-      envMapIntensity: material.envMapIntensity + 0.12,
+      metalness: 0.42,
+      roughness: 0.34,
+      clearcoat: 0.24,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: material.envMapIntensity + 0.08,
     });
 
     const isPearl =
@@ -188,40 +185,30 @@ const SinglePhysicalCard: React.FC<{
     const frontMat = new THREE.MeshPhysicalMaterial({
       map: frontMap,
       bumpMap: tierConfig.enableNormalMaps ? finishMaps.bumpMap : null,
-      bumpScale: isPearl ? 0.004 : 0.006,
+      bumpScale: isPearl ? 0.003 : 0.0045,
       roughnessMap: tierConfig.enableRoughnessMaps ? finishMaps.roughnessMap : null,
       metalness: material.metalness,
       roughness: material.roughness,
       clearcoat: material.clearcoat,
       clearcoatRoughness: material.clearcoatRoughness,
-      sheen: isPearl ? 0.32 : 0.08,
-      sheenRoughness: isPearl ? 0.4 : 0.65,
-      sheenColor: new THREE.Color('#F8FAFC'),
+      sheen: 0,
       envMapIntensity: material.envMapIntensity,
     });
-
-    if (tierConfig.enableCustomShaders) {
-      applyCardLaminateShader(frontMat, {
-        cacheKey: `${product.id}-${tierConfig.tier}`,
-        accentColor: visualDef.rearTheme.accentColor,
-        pearlFactor: isPearl ? 1.15 : 0.68,
-      });
-    }
 
     const backMat = new THREE.MeshPhysicalMaterial({
       map: backMap,
       bumpMap: tierConfig.enableNormalMaps ? finishMaps.bumpMap : null,
-      bumpScale: 0.0045,
+      bumpScale: 0.0035,
       roughnessMap: tierConfig.enableRoughnessMaps ? finishMaps.backRoughnessMap : null,
-      metalness: 0.08,
-      roughness: 0.68,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.32,
-      envMapIntensity: 0.92,
+      metalness: 0.04,
+      roughness: 0.74,
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.42,
+      envMapIntensity: 0.3,
     });
 
     return { rimMat, frontMat, backMat };
-  }, [product.id, visualDef, material, frontMap, backMap, finishMaps, tierConfig]);
+  }, [material, frontMap, backMap, finishMaps, tierConfig]);
 
   useEffect(() => {
     registerFrontMat(mats.frontMat);
@@ -235,12 +222,12 @@ const SinglePhysicalCard: React.FC<{
 
   useEffect(() => {
     const envBoost = material.envMapIntensity + (hovered ? hoverSpecDelta : 0);
-    mats.rimMat.envMapIntensity = envBoost + 0.1;
+    mats.rimMat.envMapIntensity = envBoost + 0.08;
     mats.frontMat.envMapIntensity = envBoost;
     mats.frontMat.clearcoatRoughness = hovered
-      ? Math.max(0.04, material.clearcoatRoughness * 0.72)
+      ? Math.max(0.18, material.clearcoatRoughness * 0.85)
       : material.clearcoatRoughness;
-    mats.backMat.envMapIntensity = hovered ? 1.16 : 0.92;
+    mats.backMat.envMapIntensity = hovered ? 0.38 : 0.3;
   }, [mats, hovered, material, hoverSpecDelta]);
 
   return (

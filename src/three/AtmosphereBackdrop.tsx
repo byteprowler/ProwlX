@@ -1,14 +1,67 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { HeroActionFocus } from '@/src/context/ExperienceContext';
 import { getSceneViewportProfile } from '@/src/three/responsiveScene';
 import { resolveSceneLighting } from '@/src/three/director/sceneDefinitions';
 import { ScrollChoreographyState } from '@/src/three/director/types';
 import { CryptoSymbol } from '@/src/types';
-
 import { getQualityTierConfig, RenderingQualityTier } from '@/src/three/qualityTiers';
+
+/**
+ * Custom nocturnal obsidian studio PMREM scene that provides crisp key/rim highlights
+ * against a true near-black shell — eliminating the blinding all-white walls of RoomEnvironment.
+ */
+function createNocturnalStudioScene(): THREE.Scene {
+  const studio = new THREE.Scene();
+  studio.background = new THREE.Color('#020206');
+
+  const shellGeo = new THREE.BoxGeometry(24, 16, 24);
+  const shellMat = new THREE.MeshBasicMaterial({
+    color: '#04030A',
+    side: THREE.BackSide,
+  });
+  studio.add(new THREE.Mesh(shellGeo, shellMat));
+
+  const addSoftbox = (
+    pos: [number, number, number],
+    rot: [number, number, number],
+    scale: [number, number, number],
+    colorHex: string,
+    intensity: number
+  ) => {
+    const geo = new THREE.PlaneGeometry(1, 1);
+    const col = new THREE.Color(colorHex).multiplyScalar(intensity);
+    const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...pos);
+    mesh.rotation.set(...rot);
+    mesh.scale.set(...scale);
+    studio.add(mesh);
+  };
+
+  // Warm champagne upper-right key softbox for clean specular definition
+  addSoftbox([7.5, 6.2, 6.5], [-0.45, -0.7, 0], [5.2, 2.8, 1], '#FFEBD6', 3.4);
+  // Cool violet rear-left rim strip for silhouette separation
+  addSoftbox([-8.0, 2.4, -5.5], [0.2, 0.85, 0], [5.8, 2.4, 1], '#8B5CF6', 2.4);
+  // Restrained cool cyan lower bounce strip
+  addSoftbox([0.5, -6.5, 4.0], [-1.15, 0, 0], [6.5, 1.8, 1], '#38BDF8', 0.9);
+  // Subtle overhead kicker strip
+  addSoftbox([0, 8.2, -1.5], [Math.PI / 2, 0, 0], [6.0, 2.0, 1], '#DDD6FE', 1.3);
+
+  return studio;
+}
+
+function disposeStudioScene(studio: THREE.Scene) {
+  studio.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const m = obj as THREE.Mesh;
+      m.geometry.dispose();
+      if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+      else m.material.dispose();
+    }
+  });
+}
 
 export const StudioEnvironment: React.FC<{ qualityTier: RenderingQualityTier }> = ({
   qualityTier,
@@ -18,15 +71,15 @@ export const StudioEnvironment: React.FC<{ qualityTier: RenderingQualityTier }> 
 
   useEffect(() => {
     const pmremGenerator = new THREE.PMREMGenerator(gl);
-    const roomEnv = new RoomEnvironment();
-    const envTarget = pmremGenerator.fromScene(roomEnv, sigma);
+    const studioScene = createNocturnalStudioScene();
+    const envTarget = pmremGenerator.fromScene(studioScene, sigma);
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.9;
+    scene.environmentIntensity = 0.44;
 
     return () => {
       scene.environment = null;
       envTarget.dispose();
-      roomEnv.dispose();
+      disposeStudioScene(studioScene);
       pmremGenerator.dispose();
     };
   }, [gl, scene, sigma]);
@@ -187,6 +240,7 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
         <shaderMaterial
           ref={shaderMatRef}
           uniforms={uniforms}
+          toneMapped={false}
           depthWrite={false}
           depthTest={false}
           vertexShader={`
@@ -230,21 +284,21 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
               float n2 = noise(uv * 6.2 - uCamOffset + vec2(-uTime * 0.025, uScroll * 0.7));
               float wave = n1 * 0.65 + n2 * 0.35;
 
-              float radial = 1.0 - smoothstep(0.05, 0.95, length(uvAspect - center));
+              float radial = 1.0 - smoothstep(0.05, 0.92, length(uvAspect - center));
               float horizonGlow = exp(-abs(uv.y - (0.46 - uScroll * 0.1)) * 5.2);
 
-              vec3 baseAbyss = vec3(0.014, 0.012, 0.024);
-              vec3 deepViolet = vec3(0.11, 0.04, 0.24);
-              vec3 coolTealBlue = vec3(0.02, 0.11, 0.17);
+              vec3 baseAbyss = vec3(0.016, 0.013, 0.032);
+              vec3 deepViolet = vec3(0.085, 0.028, 0.19);
+              vec3 coolTealBlue = vec3(0.014, 0.078, 0.13);
               vec3 subtleGold = vec3(0.83, 0.68, 0.22);
 
               vec3 col = baseAbyss;
-              col += deepViolet * wave * 0.62 * uDim;
-              col += coolTealBlue * (1.0 - wave) * 0.42 * uDim;
-              col += uTint * (radial * 0.22 + horizonGlow * 0.12 * wave) * uDim;
-              col += subtleGold * pow(horizonGlow * n2, 3.0) * 0.055 * uDim;
+              col += deepViolet * wave * 0.54 * uDim;
+              col += coolTealBlue * (1.0 - wave) * 0.36 * uDim;
+              col += uTint * (radial * 0.16 + horizonGlow * 0.085 * wave) * uDim;
+              col += subtleGold * pow(horizonGlow * n2, 3.0) * 0.04 * uDim;
 
-              float grain = (hash(uv * 800.0 + fract(uTime)) - 0.5) * 0.014;
+              float grain = (hash(uv * 800.0 + fract(uTime)) - 0.5) * 0.012;
               col += grain;
 
               gl_FragColor = vec4(col, 1.0);

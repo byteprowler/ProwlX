@@ -170,108 +170,86 @@ const SingleTokenSculpture: React.FC<{
     [tierConfig, maxAnisotropy]
   );
 
-  // Calibrated base emissive (kept crisp & restrained so symbols never clip)
-  const baseEmissive = selected ? (exchangeDirection === 'buy' ? 0.09 : 0.05) : 0.015;
+  // Restrained emissive whisper (zero idle light-bulb glow; subtle accent on hover)
+  const baseEmissive = 0.0;
 
   const materials = useMemo(() => {
     if (def.representation === 'eth-crystal') {
       const outerUpper = new THREE.MeshPhysicalMaterial({
-        color: tierConfig.enableEthTransmission ? '#DCE4F7' : '#C3CBE0',
+        color: '#A6B1CC',
         flatShading: true,
-        metalness: tierConfig.enableEthTransmission ? 0.16 : 0.78,
-        roughness: tierConfig.enableEthTransmission ? 0.07 : 0.14,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
-        iridescence: 0.45,
-        iridescenceIOR: 1.38,
-        iridescenceThicknessRange: [160, 420],
-        ior: 1.54,
-        transmission: tierConfig.enableEthTransmission ? 0.54 : 0,
-        thickness: 0.55,
-        attenuationColor: new THREE.Color('#6366F1'),
-        attenuationDistance: 1.25,
-        envMapIntensity: 1.45,
+        metalness: 0.74,
+        roughness: 0.24,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.18,
+        iridescence: 0.16,
+        iridescenceIOR: 1.35,
+        iridescenceThicknessMinimum: 160,
+        iridescenceThicknessMaximum: 420,
+        envMapIntensity: 0.62,
         emissive: new THREE.Color(def.material.accentColor),
-        emissiveIntensity: 0.05,
+        emissiveIntensity: 0.015,
       });
 
       const outerLower = new THREE.MeshPhysicalMaterial({
-        color: tierConfig.enableEthTransmission ? '#8B95B5' : '#586075',
+        color: '#4C5670',
         flatShading: true,
-        metalness: tierConfig.enableEthTransmission ? 0.24 : 0.84,
-        roughness: tierConfig.enableEthTransmission ? 0.1 : 0.18,
-        clearcoat: 0.96,
-        clearcoatRoughness: 0.07,
-        iridescence: 0.35,
-        iridescenceIOR: 1.36,
-        ior: 1.52,
-        transmission: tierConfig.enableEthTransmission ? 0.42 : 0,
-        thickness: 0.5,
-        attenuationColor: new THREE.Color('#4338CA'),
-        attenuationDistance: 1.1,
-        envMapIntensity: 1.35,
+        metalness: 0.78,
+        roughness: 0.28,
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.22,
+        iridescence: 0.12,
+        iridescenceIOR: 1.34,
+        iridescenceThicknessMinimum: 160,
+        iridescenceThicknessMaximum: 400,
+        envMapIntensity: 0.54,
         emissive: new THREE.Color(def.material.accentColor),
-        emissiveIntensity: 0.035,
+        emissiveIntensity: 0.01,
       });
 
-      const coreUpper = new THREE.MeshStandardMaterial({
-        color: '#9BA8D1',
-        flatShading: true,
-        metalness: 0.94,
-        roughness: 0.14,
-        envMapIntensity: 1.35,
-      });
-
-      const coreLower = new THREE.MeshStandardMaterial({
-        color: '#475569',
-        flatShading: true,
-        metalness: 0.92,
-        roughness: 0.18,
-        envMapIntensity: 1.25,
-      });
-
-      return { kind: 'eth' as const, outerUpper, outerLower, coreUpper, coreLower };
+      return { kind: 'eth' as const, outerUpper, outerLower };
     }
 
     if (def.representation === 'sol-bars') {
       const chassis = new THREE.MeshPhysicalMaterial({
         color: '#14151D',
-        metalness: 0.84,
-        roughness: 0.68,
+        metalness: 0.72,
+        roughness: 0.72,
         bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
-        bumpScale: 0.01,
+        bumpScale: 0.008,
         roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
-        clearcoat: 0.65,
-        clearcoatRoughness: 0.22,
-        envMapIntensity: 1.18,
+        clearcoat: 0.16,
+        clearcoatRoughness: 0.36,
+        envMapIntensity: 0.46,
       });
 
       const rim = new THREE.MeshStandardMaterial({
-        color: '#2E2F42',
-        metalness: 0.94,
-        roughness: 0.65,
+        color: '#2A2C3D',
+        metalness: 0.82,
+        roughness: 0.72,
         bumpMap: tierConfig.enableNormalMaps ? edgeMaps.bumpMap : null,
-        bumpScale: 0.012,
+        bumpScale: 0.01,
         roughnessMap: tierConfig.enableRoughnessMaps ? edgeMaps.roughnessMap : null,
-        envMapIntensity: 1.25,
+        envMapIntensity: 0.5,
       });
 
       const mkBar = (tintHex: string, emissiveHex: string, idx: number) => {
         const mat = new THREE.MeshPhysicalMaterial({
           map: coinTexSet.faceMap,
           color: tintHex,
-          metalness: 0.62,
-          roughness: 0.14,
+          metalness: 0.42,
+          roughness: 0.26,
           bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
-          bumpScale: 0.008,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.06,
-          iridescence: 1.0,
-          iridescenceIOR: 1.42,
-          iridescenceThicknessRange: [180, 520],
-          envMapIntensity: 1.32,
+          bumpScale: 0.006,
+          clearcoat: 0.24,
+          clearcoatRoughness: 0.22,
+          iridescence: 0.28,
+          iridescenceIOR: 1.38,
+          iridescenceThicknessMinimum: 180,
+          iridescenceThicknessMaximum: 520,
+          envMapIntensity: 0.54,
           emissive: new THREE.Color(emissiveHex),
-          emissiveIntensity: 0.04,
+          emissiveIntensity: 0.012,
         });
         if (tierConfig.enableCustomShaders) {
           applySolanaIridescentShader(mat, `${tierConfig.tier}-${idx}`);
@@ -290,30 +268,30 @@ const SingleTokenSculpture: React.FC<{
     const frontMat = new THREE.MeshPhysicalMaterial({
       map: coinTexSet.faceMap,
       bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
-      bumpScale: symbol === 'BTC' ? 0.024 : 0.02,
+      bumpScale: symbol === 'BTC' ? 0.018 : 0.015,
       roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
       metalnessMap: coinTexSet.metalnessMap,
       metalness: def.material.metalness,
       roughness: def.material.roughness,
       clearcoat: def.material.clearcoat,
-      clearcoatRoughness: isBrushedBullion ? 0.16 : 0.1,
-      anisotropy: isBrushedBullion ? 0.65 : 0.15,
+      clearcoatRoughness: isBrushedBullion ? 0.28 : 0.24,
+      anisotropy: isBrushedBullion ? 0.22 : 0.08,
       envMapIntensity: def.material.envMapIntensity,
       emissive: new THREE.Color(def.material.accentColor),
-      emissiveIntensity: 0.02,
+      emissiveIntensity: 0.0,
     });
 
     const backMat = new THREE.MeshPhysicalMaterial({
       map: coinTexSet.faceMap,
       bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
-      bumpScale: symbol === 'BTC' ? 0.024 : 0.02,
+      bumpScale: symbol === 'BTC' ? 0.018 : 0.015,
       roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
       metalnessMap: coinTexSet.metalnessMap,
       metalness: def.material.metalness,
       roughness: def.material.roughness,
       clearcoat: def.material.clearcoat,
-      clearcoatRoughness: isBrushedBullion ? 0.16 : 0.1,
-      anisotropy: isBrushedBullion ? 0.65 : 0.15,
+      clearcoatRoughness: isBrushedBullion ? 0.28 : 0.24,
+      anisotropy: isBrushedBullion ? 0.22 : 0.08,
       envMapIntensity: def.material.envMapIntensity,
     });
 
@@ -321,34 +299,34 @@ const SingleTokenSculpture: React.FC<{
       applyMedallionShader(frontMat, {
         cacheKey: `${symbol}-front-${tierConfig.tier}`,
         accentColor: def.material.accentColor,
-        sheenStrength: isBrushedBullion ? 0.12 : 0.09,
-        brushStrength: isBrushedBullion ? 0.11 : 0.05,
+        sheenStrength: isBrushedBullion ? 0.05 : 0.04,
+        brushStrength: 0.0,
       });
       applyMedallionShader(backMat, {
         cacheKey: `${symbol}-back-${tierConfig.tier}`,
         accentColor: def.material.accentColor,
-        sheenStrength: isBrushedBullion ? 0.09 : 0.07,
-        brushStrength: isBrushedBullion ? 0.11 : 0.05,
+        sheenStrength: isBrushedBullion ? 0.04 : 0.03,
+        brushStrength: 0.0,
       });
     }
 
     const edgeMat = new THREE.MeshPhysicalMaterial({
       color: def.material.rimColor,
-      metalness: 0.94,
+      metalness: 0.82,
       roughness: 0.72,
       bumpMap: tierConfig.enableNormalMaps ? edgeMaps.bumpMap : null,
-      bumpScale: 0.018,
+      bumpScale: 0.014,
       roughnessMap: tierConfig.enableRoughnessMaps ? edgeMaps.roughnessMap : null,
-      clearcoat: 0.68,
-      clearcoatRoughness: 0.16,
-      envMapIntensity: def.material.envMapIntensity + 0.12,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: def.material.envMapIntensity + 0.05,
     });
 
     const rimMat = new THREE.MeshStandardMaterial({
       color: def.material.rimColor,
-      metalness: 0.94,
-      roughness: 0.18,
-      envMapIntensity: def.material.envMapIntensity + 0.15,
+      metalness: 0.82,
+      roughness: 0.26,
+      envMapIntensity: def.material.envMapIntensity + 0.06,
     });
 
     return { kind: 'coin' as const, frontMat, backMat, edgeMat, rimMat };
@@ -368,8 +346,6 @@ const SingleTokenSculpture: React.FC<{
       if (materials.kind === 'eth') {
         materials.outerUpper.dispose();
         materials.outerLower.dispose();
-        materials.coreUpper.dispose();
-        materials.coreLower.dispose();
       } else if (materials.kind === 'sol') {
         materials.chassis.dispose();
         materials.rim.dispose();
@@ -387,17 +363,17 @@ const SingleTokenSculpture: React.FC<{
 
   useEffect(() => {
     if (materials.kind === 'eth') {
-      materials.outerUpper.emissiveIntensity = baseEmissive + (hovered ? 0.06 : 0);
-      materials.outerLower.emissiveIntensity = baseEmissive * 0.7 + (hovered ? 0.04 : 0);
+      materials.outerUpper.emissiveIntensity = 0.015 + (hovered ? 0.025 : 0);
+      materials.outerLower.emissiveIntensity = 0.01 + (hovered ? 0.02 : 0);
     } else if (materials.kind === 'sol') {
-      const val = baseEmissive * 0.6 + (hovered ? 0.05 : 0);
+      const val = 0.012 + (hovered ? 0.02 : 0);
       materials.barTop.emissiveIntensity = val;
       materials.barMid.emissiveIntensity = val;
       materials.barBot.emissiveIntensity = val * 1.1;
     } else {
-      materials.frontMat.emissiveIntensity = baseEmissive * 0.45 + (hovered ? 0.035 : 0);
+      materials.frontMat.emissiveIntensity = hovered ? 0.018 : baseEmissive;
       materials.frontMat.envMapIntensity =
-        def.material.envMapIntensity + (hovered ? 0.28 : 0);
+        def.material.envMapIntensity + (hovered ? 0.14 : 0);
     }
   }, [materials, baseEmissive, hovered, def.material.envMapIntensity]);
 
@@ -410,29 +386,17 @@ const SingleTokenSculpture: React.FC<{
           position={[0, hovered ? 0.125 : 0.1, 0]}
         />
         <mesh
-          geometry={sharedGeos.ethUpper}
-          material={materials.coreUpper}
-          position={[0, hovered ? 0.125 : 0.1, 0]}
-          scale={[0.66, 0.7, 0.62]}
-        />
-        <mesh
           geometry={sharedGeos.ethLower}
           material={materials.outerLower}
           position={[0, hovered ? -0.06 : -0.04, 0]}
         />
-        <mesh
-          geometry={sharedGeos.ethLower}
-          material={materials.coreLower}
-          position={[0, hovered ? -0.06 : -0.04, 0]}
-          scale={[0.66, 0.7, 0.62]}
-        />
         <mesh position={[0, 0.03, 0]}>
           <boxGeometry args={[0.66, 0.035, 0.15]} />
           <meshStandardMaterial
-            color="#E2E8F0"
-            metalness={0.96}
-            roughness={0.12}
-            envMapIntensity={1.35}
+            color="#94A3B8"
+            metalness={0.82}
+            roughness={0.26}
+            envMapIntensity={0.55}
           />
         </mesh>
       </group>

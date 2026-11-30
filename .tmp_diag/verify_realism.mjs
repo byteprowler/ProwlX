@@ -32,6 +32,21 @@ async function capturePng(page, filename) {
   await cdp.detach();
 }
 
+function attachPreserveDrawingBuffer(context) {
+  return context.addInitScript(() => {
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+      if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
+        return origGetContext.call(this, type, {
+          ...(attrs || {}),
+          preserveDrawingBuffer: true,
+        });
+      }
+      return origGetContext.call(this, type, attrs);
+    };
+  });
+}
+
 async function main() {
   const browser = await chromium.launch({
     executablePath: EXEC_PATH,
@@ -45,6 +60,7 @@ async function main() {
   });
 
   const consoleErrors = [];
+  const consoleWarnings = [];
   const pageErrors = [];
   const httpErrors = [];
   const report = {};
@@ -55,9 +71,14 @@ async function main() {
       viewport: { width: 1440, height: 900 },
       deviceScaleFactor: 1,
     });
+    await attachPreserveDrawingBuffer(deskCtx);
+
     const page = await deskCtx.newPage();
     page.on('console', (m) => {
       if (m.type() === 'error') consoleErrors.push(`[desktop] ${m.text()}`);
+      if (m.type() === 'warning' && m.text().includes('THREE.')) {
+        consoleWarnings.push(`[desktop] ${m.text()}`);
+      }
     });
     page.on('pageerror', (e) => pageErrors.push(`[desktop] ${e.message}`));
     page.on('response', (res) => {
@@ -68,32 +89,40 @@ async function main() {
     await page.waitForFunction(() => Boolean(window.__PROWLX_SCENE_DIRECTOR__?.renderingMetrics), {
       timeout: 25000,
     });
-    await waitFrames(page, 22);
-    await capturePng(page, 'm07_1440_hero.png');
+    await waitFrames(page, 20);
+    await capturePng(page, 'm071_1440_hero.png');
     report.desktopHeroMetrics = await page.evaluate(
       () => window.__PROWLX_SCENE_DIRECTOR__.renderingMetrics
     );
 
-    // Tokens Stage -> BTC, ETH, SOL, USDT close-ups
+    // Tokens Stage -> BTC, ETH, SOL, USDT, BNB, USDC close-ups
     await page.evaluate(() => {
       document.getElementById('tokens')?.scrollIntoView({ behavior: 'instant', block: 'center' });
     });
-    await waitFrames(page, 20);
+    await waitFrames(page, 18);
     await page.locator('#tokens button', { hasText: /^BTC$/ }).first().click();
-    await waitFrames(page, 20);
-    await capturePng(page, 'm07_1440_btc.png');
+    await waitFrames(page, 18);
+    await capturePng(page, 'm071_1440_btc.png');
 
     await page.locator('#tokens button', { hasText: /^ETH$/ }).first().click();
-    await waitFrames(page, 22);
-    await capturePng(page, 'm07_1440_eth.png');
+    await waitFrames(page, 18);
+    await capturePng(page, 'm071_1440_eth.png');
 
     await page.locator('#tokens button', { hasText: /^SOL$/ }).first().click();
-    await waitFrames(page, 22);
-    await capturePng(page, 'm07_1440_sol.png');
+    await waitFrames(page, 18);
+    await capturePng(page, 'm071_1440_sol.png');
 
     await page.locator('#tokens button', { hasText: /^USDT$/ }).first().click();
-    await waitFrames(page, 20);
-    await capturePng(page, 'm07_1440_usdt.png');
+    await waitFrames(page, 18);
+    await capturePng(page, 'm071_1440_usdt.png');
+
+    await page.locator('#tokens button', { hasText: /^BNB$/ }).first().click();
+    await waitFrames(page, 18);
+    await capturePng(page, 'm071_1440_bnb.png');
+
+    await page.locator('#tokens button', { hasText: /^USDC$/ }).first().click();
+    await waitFrames(page, 18);
+    await capturePng(page, 'm071_1440_usdc.png');
 
     report.desktopTokensMetrics = await page.evaluate(
       () => window.__PROWLX_SCENE_DIRECTOR__.renderingMetrics
@@ -103,17 +132,9 @@ async function main() {
     await page.evaluate(() => {
       document.getElementById('giftcards')?.scrollIntoView({ behavior: 'instant', block: 'center' });
     });
-    await waitFrames(page, 24);
-    await capturePng(page, 'm07_1440_giftcards.png');
+    await waitFrames(page, 20);
+    await capturePng(page, 'm071_1440_giftcards.png');
     report.desktopGiftCardsMetrics = await page.evaluate(
-      () => window.__PROWLX_SCENE_DIRECTOR__.renderingMetrics
-    );
-
-    // Dedicated /exchange route
-    await page.locator('header nav a[href="/exchange"]').click();
-    await waitFrames(page, 24);
-    await capturePng(page, 'm07_1440_exchange.png');
-    report.desktopExchangeMetrics = await page.evaluate(
       () => window.__PROWLX_SCENE_DIRECTOR__.renderingMetrics
     );
 
@@ -125,6 +146,8 @@ async function main() {
       hasTouch: true,
       isMobile: true,
     });
+    await attachPreserveDrawingBuffer(mobCtx);
+
     const mPage = await mobCtx.newPage();
     mPage.on('console', (m) => {
       if (m.type() === 'error') consoleErrors.push(`[mobile] ${m.text()}`);
@@ -135,8 +158,8 @@ async function main() {
     await mPage.waitForFunction(() => Boolean(window.__PROWLX_SCENE_DIRECTOR__?.renderingMetrics), {
       timeout: 25000,
     });
-    await waitFrames(mPage, 20);
-    await capturePng(mPage, 'm07_390_hero.png');
+    await waitFrames(mPage, 18);
+    await capturePng(mPage, 'm071_390_hero.png');
     report.mobileHero = await mPage.evaluate(() => {
       const r = document.querySelector('canvas')?.getBoundingClientRect();
       return {
@@ -150,8 +173,8 @@ async function main() {
     await mPage.locator('button[aria-label="Open navigation"]').tap();
     await mPage.waitForSelector('[role="dialog"][aria-label="Mobile navigation"]');
     await mPage.locator('[role="dialog"] a[href="/gift-cards"]').tap();
-    await waitFrames(mPage, 24);
-    await capturePng(mPage, 'm07_390_giftcards.png');
+    await waitFrames(mPage, 22);
+    await capturePng(mPage, 'm071_390_giftcards.png');
     report.mobileGiftCardsMetrics = await mPage.evaluate(
       () => window.__PROWLX_SCENE_DIRECTOR__.renderingMetrics
     );
@@ -159,6 +182,7 @@ async function main() {
     await mobCtx.close();
 
     report.consoleErrors = consoleErrors;
+    report.consoleWarnings = consoleWarnings;
     report.pageErrors = pageErrors;
     report.httpErrors = httpErrors;
     console.log(JSON.stringify(report, null, 2));

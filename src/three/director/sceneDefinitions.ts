@@ -137,44 +137,44 @@ export function resolveSceneLighting(
       return {
         atmosphereTint: '#7C3AED',
         dim: 0.96,
-        highlightIntensity: 1.5,
+        highlightIntensity: 0.54,
       };
     case 'markets':
       return {
         atmosphereTint: assetTint,
         dim: 0.68,
-        highlightIntensity: 1.4,
+        highlightIntensity: 0.52,
       };
     case 'about':
       return {
         atmosphereTint: '#6D28D9',
         dim: 0.85,
-        highlightIntensity: 1.25,
+        highlightIntensity: 0.5,
       };
     case 'contact':
       return {
         atmosphereTint: '#4C1D95',
         dim: 0.78,
-        highlightIntensity: 1.15,
+        highlightIntensity: 0.48,
       };
     case 'footer':
       return {
         atmosphereTint: '#3B0764',
         dim: 0.56,
-        highlightIntensity: 0.9,
+        highlightIntensity: 0.42,
       };
     case 'legal':
       return {
         atmosphereTint: '#2E1065',
         dim: 0.38,
-        highlightIntensity: 0.85,
+        highlightIntensity: 0.38,
       };
     default:
       return {
         atmosphereTint: assetTint,
         dim: 1.0,
         highlightIntensity:
-          scene === 'hero' && heroActionFocus !== null ? 1.85 : 1.45,
+          scene === 'hero' && heroActionFocus !== null ? 0.76 : 0.62,
       };
   }
 }
