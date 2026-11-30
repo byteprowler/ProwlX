@@ -11,9 +11,18 @@ import {
   GiftCardVisualAssetDefinition,
 } from '@/src/three/assetRegistry';
 import {
-  createGiftCardBackTexture,
-  createGiftCardFrontTexture,
+  getCachedCardFinishMaps,
+  getCachedGiftCardTextureSet,
 } from '@/src/three/proceduralTextures';
+import {
+  getQualityTierConfig,
+  QualityTierConfig,
+  RenderingQualityTier,
+} from '@/src/three/qualityTiers';
+import {
+  applyCardLaminateShader,
+  updateShaderUniforms,
+} from '@/src/three/shaders/materialShaders';
 import { getSceneViewportProfile } from '@/src/three/responsiveScene';
 import {
   applyRouteTransitionArc,
@@ -37,6 +46,7 @@ interface CardRigRefs {
   selectionGroup: THREE.Group | null;
   hoverGroup: THREE.Group | null;
   dragGroup: THREE.Group | null;
+  frontMat: THREE.Material | null;
 }
 
 interface GiftCards3DProps {
@@ -56,6 +66,7 @@ interface GiftCards3DProps {
   onStartDirectDrag: (id: GiftCardAssetId, clientX: number, clientY: number) => void;
   onHoverAsset: (id: GiftCardAssetId, hovered: boolean) => void;
   isSoftwareGl: boolean;
+  qualityTier: RenderingQualityTier;
 }
 
 function createCardSlabGeometry(
@@ -130,71 +141,118 @@ const SinglePhysicalCard: React.FC<{
   slabGeo: THREE.ExtrudeGeometry;
   faceGeo: THREE.ShapeGeometry;
   hovered: boolean;
-}> = ({ product, visualDef, slabGeo, faceGeo, hovered }) => {
-  const { frontTex, backTex } = useMemo(() => {
-    return {
-      frontTex: createGiftCardFrontTexture(product),
-      backTex: createGiftCardBackTexture(product),
-    };
-  }, [product]);
-
-  useEffect(() => {
-    return () => {
-      frontTex.dispose();
-      backTex.dispose();
-    };
-  }, [frontTex, backTex]);
+  tierConfig: QualityTierConfig;
+  maxAnisotropy: number;
+  registerFrontMat: (mat: THREE.Material | null) => void;
+}> = ({
+  product,
+  visualDef,
+  slabGeo,
+  faceGeo,
+  hovered,
+  tierConfig,
+  maxAnisotropy,
+  registerFrontMat,
+}) => {
+  const { frontMap, backMap } = useMemo(
+    () => getCachedGiftCardTextureSet(product, tierConfig, maxAnisotropy),
+    [product, tierConfig, maxAnisotropy]
+  );
+  const finishMaps = useMemo(
+    () => getCachedCardFinishMaps(visualDef.material.surfaceFinish, tierConfig, maxAnisotropy),
+    [visualDef.material.surfaceFinish, tierConfig, maxAnisotropy]
+  );
 
   const { material, geometry } = visualDef;
   const faceOffset = geometry.depth * 0.5 + geometry.bevelThickness + 0.002;
   const hoverSpecDelta =
     material.surfaceFinish === 'high-gloss' || material.surfaceFinish === 'gloss-pearl'
-      ? 0.55
+      ? 0.42
       : material.surfaceFinish === 'pearl-satin'
-        ? 0.42
-        : 0.26;
-  const envBoost = material.envMapIntensity + (hovered ? hoverSpecDelta : 0);
+        ? 0.34
+        : 0.22;
+
+  const mats = useMemo(() => {
+    const rimMat = new THREE.MeshPhysicalMaterial({
+      color: material.rimColor,
+      metalness: 0.54,
+      roughness: 0.26,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: material.envMapIntensity + 0.12,
+    });
+
+    const isPearl =
+      material.surfaceFinish === 'pearl-satin' || material.surfaceFinish === 'gloss-pearl';
+
+    const frontMat = new THREE.MeshPhysicalMaterial({
+      map: frontMap,
+      bumpMap: tierConfig.enableNormalMaps ? finishMaps.bumpMap : null,
+      bumpScale: isPearl ? 0.004 : 0.006,
+      roughnessMap: tierConfig.enableRoughnessMaps ? finishMaps.roughnessMap : null,
+      metalness: material.metalness,
+      roughness: material.roughness,
+      clearcoat: material.clearcoat,
+      clearcoatRoughness: material.clearcoatRoughness,
+      sheen: isPearl ? 0.32 : 0.08,
+      sheenRoughness: isPearl ? 0.4 : 0.65,
+      sheenColor: new THREE.Color('#F8FAFC'),
+      envMapIntensity: material.envMapIntensity,
+    });
+
+    if (tierConfig.enableCustomShaders) {
+      applyCardLaminateShader(frontMat, {
+        cacheKey: `${product.id}-${tierConfig.tier}`,
+        accentColor: visualDef.rearTheme.accentColor,
+        pearlFactor: isPearl ? 1.15 : 0.68,
+      });
+    }
+
+    const backMat = new THREE.MeshPhysicalMaterial({
+      map: backMap,
+      bumpMap: tierConfig.enableNormalMaps ? finishMaps.bumpMap : null,
+      bumpScale: 0.0045,
+      roughnessMap: tierConfig.enableRoughnessMaps ? finishMaps.backRoughnessMap : null,
+      metalness: 0.08,
+      roughness: 0.68,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.32,
+      envMapIntensity: 0.92,
+    });
+
+    return { rimMat, frontMat, backMat };
+  }, [product.id, visualDef, material, frontMap, backMap, finishMaps, tierConfig]);
+
+  useEffect(() => {
+    registerFrontMat(mats.frontMat);
+    return () => {
+      registerFrontMat(null);
+      mats.rimMat.dispose();
+      mats.frontMat.dispose();
+      mats.backMat.dispose();
+    };
+  }, [mats, registerFrontMat]);
+
+  useEffect(() => {
+    const envBoost = material.envMapIntensity + (hovered ? hoverSpecDelta : 0);
+    mats.rimMat.envMapIntensity = envBoost + 0.1;
+    mats.frontMat.envMapIntensity = envBoost;
+    mats.frontMat.clearcoatRoughness = hovered
+      ? Math.max(0.04, material.clearcoatRoughness * 0.72)
+      : material.clearcoatRoughness;
+    mats.backMat.envMapIntensity = hovered ? 1.16 : 0.92;
+  }, [mats, hovered, material, hoverSpecDelta]);
 
   return (
     <group>
-      <mesh geometry={slabGeo}>
-        <meshPhysicalMaterial
-          color={material.rimColor}
-          metalness={0.5}
-          roughness={hovered ? 0.22 : 0.28}
-          clearcoat={0.68}
-          envMapIntensity={envBoost}
-        />
-      </mesh>
-
-      <mesh geometry={faceGeo} position={[0, 0, faceOffset]}>
-        <meshPhysicalMaterial
-          map={frontTex}
-          metalness={material.metalness}
-          roughness={hovered ? Math.max(0.06, material.roughness * 0.82) : material.roughness}
-          clearcoat={material.clearcoat}
-          clearcoatRoughness={
-            hovered
-              ? Math.max(0.04, material.clearcoatRoughness * 0.7)
-              : material.clearcoatRoughness
-          }
-          envMapIntensity={envBoost}
-        />
-      </mesh>
-
+      <mesh geometry={slabGeo} material={mats.rimMat} />
+      <mesh geometry={faceGeo} position={[0, 0, faceOffset]} material={mats.frontMat} />
       <mesh
         geometry={faceGeo}
         position={[0, 0, -faceOffset]}
         rotation={[0, Math.PI, 0]}
-      >
-        <meshPhysicalMaterial
-          map={backTex}
-          metalness={0.08}
-          roughness={hovered ? 0.36 : 0.42}
-          clearcoat={0.38}
-          envMapIntensity={hovered ? 1.22 : 0.92}
-        />
-      </mesh>
+        material={mats.backMat}
+      />
     </group>
   );
 };
@@ -216,15 +274,17 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
   onStartDirectDrag,
   onHoverAsset,
   isSoftwareGl,
+  qualityTier,
 }) => {
-  const { camera, size } = useThree();
+  const { camera, size, gl } = useThree();
   const cards = BUSINESS_CONFIG.giftCards;
-  // Keyed strictly by stable GiftCardAssetId, never array index
   const rigMapRef = useRef<Record<string, CardRigRefs>>({});
   const rigInitializedRef = useRef<Record<string, boolean>>({});
   const tapPulseMapRef = useRef<Record<string, number>>({});
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
+  const tierConfig = useMemo(() => getQualityTierConfig(qualityTier), [qualityTier]);
+  const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
   const defaultGeom = GIFT_CARD_VISUAL_ASSETS.apple.geometry;
 
   const { slabGeo, faceGeo } = useMemo(() => {
@@ -236,7 +296,7 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         defaultGeom.cornerRadius,
         defaultGeom.bevelThickness,
         defaultGeom.bevelSize,
-        defaultGeom.bevelSegments
+        tierConfig.bevelSegments
       ),
       faceGeo: createCardFacePlane(
         defaultGeom.width - 0.04,
@@ -244,7 +304,7 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         defaultGeom.cornerRadius * 0.85
       ),
     };
-  }, [defaultGeom]);
+  }, [defaultGeom, tierConfig.bevelSegments]);
 
   useEffect(() => {
     return () => {
@@ -272,6 +332,7 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         selectionGroup: null,
         hoverGroup: null,
         dragGroup: null,
+        frontMat: null,
       };
     }
     return rigMapRef.current[id];
@@ -358,7 +419,13 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
       );
       tapPulseMapRef.current[card.id] = tapPulse > 0.002 ? tapPulse : 0;
 
-      // Angular inertia decay & scene-owned settle when not dragging
+      // Drive laminated finish shader sweep cleanly on hover/drag/tap
+      const activeShaderLevel = Math.min(
+        1,
+        interaction.hoverAmount + (isDragged ? 0.7 : 0) + tapPulse * 0.55
+      );
+      updateShaderUniforms(rig.frontMat, elapsed + phase, activeShaderLevel, isSelected);
+
       if (!interaction.isDragging) {
         const decay = Math.exp(-5.4 * delta);
         if (
@@ -374,7 +441,6 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
           interaction.velRotX *= decay;
           interaction.velRotY *= decay;
         }
-        // Outside Gift Card Showroom, gently restore temporary hero drag offset
         if (targetPose.inspectionWeight < 0.15) {
           interaction.dragRotX = THREE.MathUtils.damp(
             interaction.dragRotX,
@@ -391,7 +457,7 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         }
       }
 
-      // Layer 1: Scene-controlled base transformation (snap frame-0 deep-link, then smoothly damp)
+      // Layer 1: Scene-controlled base transformation
       const sg = rig.sceneGroup;
       if (!rigInitializedRef.current[card.id]) {
         rigInitializedRef.current[card.id] = true;
@@ -471,7 +537,7 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         );
       }
 
-      // Layer 5: User drag / inspection rotation (isolated cleanly to card ID)
+      // Layer 5: User drag / inspection rotation
       if (rig.dragGroup) {
         const dg = rig.dragGroup;
         const dragApplyWeight = isDragged
@@ -560,6 +626,11 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
                       slabGeo={slabGeo}
                       faceGeo={faceGeo}
                       hovered={hoveredId === card.id}
+                      tierConfig={tierConfig}
+                      maxAnisotropy={maxAnisotropy}
+                      registerFrontMat={(mat) => {
+                        rig.frontMat = mat;
+                      }}
                     />
                   </group>
                 </group>

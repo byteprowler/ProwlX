@@ -9,7 +9,20 @@ import {
   CRYPTO_VISUAL_ASSETS,
   VisualTokenSymbol,
 } from '@/src/three/assetRegistry';
-import { createAuthenticCoinFaceTexture } from '@/src/three/proceduralTextures';
+import {
+  getCachedCoinEdgeMaps,
+  getCachedCoinTextureSet,
+} from '@/src/three/proceduralTextures';
+import {
+  getQualityTierConfig,
+  QualityTierConfig,
+  RenderingQualityTier,
+} from '@/src/three/qualityTiers';
+import {
+  applyMedallionShader,
+  applySolanaIridescentShader,
+  updateShaderUniforms,
+} from '@/src/three/shaders/materialShaders';
 import { getSceneViewportProfile } from '@/src/three/responsiveScene';
 import {
   ALL_TOKEN_IDS,
@@ -34,6 +47,7 @@ interface TokenRigRefs {
   selectionGroup: THREE.Group | null;
   hoverGroup: THREE.Group | null;
   dragGroup: THREE.Group | null;
+  shaderMats: THREE.Material[];
 }
 
 interface CryptoTokens3DProps {
@@ -54,9 +68,17 @@ interface CryptoTokens3DProps {
   onStartDirectDrag: (id: CryptoAssetId, clientX: number, clientY: number) => void;
   onHoverAsset: (id: CryptoAssetId, hovered: boolean) => void;
   isSoftwareGl: boolean;
+  qualityTier: RenderingQualityTier;
 }
 
-function createSolanaBarGeometry(tiltSign: 1 | -1): THREE.ExtrudeGeometry {
+interface SharedTokenGeometries {
+  solUp: THREE.ExtrudeGeometry;
+  solDown: THREE.ExtrudeGeometry;
+  ethUpper: THREE.ExtrudeGeometry;
+  ethLower: THREE.ExtrudeGeometry;
+}
+
+function createSolanaBarGeometry(tiltSign: 1 | -1, bevelSegments: number): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
   const hw = 0.56;
   const hh = 0.115;
@@ -71,15 +93,18 @@ function createSolanaBarGeometry(tiltSign: 1 | -1): THREE.ExtrudeGeometry {
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: 0.12,
     bevelEnabled: true,
-    bevelThickness: 0.022,
-    bevelSize: 0.018,
-    bevelSegments: 2,
+    bevelThickness: 0.024,
+    bevelSize: 0.02,
+    bevelSegments,
   });
   geo.center();
   return geo;
 }
 
-function createEthereumHalfGeometry(isUpper: boolean): THREE.ExtrudeGeometry {
+function createEthereumHalfGeometry(
+  isUpper: boolean,
+  bevelSegments: number
+): THREE.ExtrudeGeometry {
   const shape = new THREE.Shape();
   if (isUpper) {
     shape.moveTo(0, 0.72);
@@ -97,9 +122,9 @@ function createEthereumHalfGeometry(isUpper: boolean): THREE.ExtrudeGeometry {
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: 0.16,
     bevelEnabled: true,
-    bevelThickness: 0.05,
-    bevelSize: 0.04,
-    bevelSegments: 2,
+    bevelThickness: 0.055,
+    bevelSize: 0.042,
+    bevelSegments,
   });
   geo.translate(0, 0, -0.08);
   return geo;
@@ -110,7 +135,10 @@ const SingleTokenSculpture: React.FC<{
   selected: boolean;
   hovered: boolean;
   exchangeDirection: ExchangeDirection;
-  isSoftwareGl: boolean;
+  tierConfig: QualityTierConfig;
+  maxAnisotropy: number;
+  sharedGeos: SharedTokenGeometries;
+  registerShaderMats: (mats: THREE.Material[]) => void;
   solTopRef?: React.Ref<THREE.Mesh>;
   solMidRef?: React.Ref<THREE.Mesh>;
   solBotRef?: React.Ref<THREE.Mesh>;
@@ -119,183 +147,350 @@ const SingleTokenSculpture: React.FC<{
   selected,
   hovered,
   exchangeDirection,
-  isSoftwareGl,
+  tierConfig,
+  maxAnisotropy,
+  sharedGeos,
+  registerShaderMats,
   solTopRef,
   solMidRef,
   solBotRef,
 }) => {
   const def = CRYPTO_VISUAL_ASSETS[symbol];
-  const faceTex = useMemo(() => createAuthenticCoinFaceTexture(symbol), [symbol]);
-
-  const customGeos = useMemo(() => {
-    return {
-      solUp: createSolanaBarGeometry(1),
-      solDown: createSolanaBarGeometry(-1),
-      ethUpper: createEthereumHalfGeometry(true),
-      ethLower: createEthereumHalfGeometry(false),
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      faceTex.dispose();
-      Object.values(customGeos).forEach((g) => g.dispose());
-    };
-  }, [faceTex, customGeos]);
-
-  const segs = isSoftwareGl ? 32 : 56;
-  const hoverLift =
-    hovered && def.representation === 'eth-crystal'
-      ? 0.16
-      : hovered && def.representation === 'sol-bars'
-        ? 0.14
-        : hovered
-          ? 0.1
-          : 0;
-  const activeEmissive =
-    (selected ? (exchangeDirection === 'buy' ? 0.22 : 0.12) : 0.04) + hoverLift;
-  const envBoost =
-    def.representation === 'eth-crystal'
-      ? 0.55
-      : def.representation === 'sol-bars'
-        ? 0.45
-        : 0.35;
-  const envIntensity = def.material.envMapIntensity + (hovered ? envBoost : 0);
+  const segs = tierConfig.coinRadialSegments;
   const r = def.geometry.radius;
   const thick = def.geometry.thickness;
   const rimTube = def.geometry.rimTube;
 
-  if (def.representation === 'eth-crystal') {
+  const coinTexSet = useMemo(
+    () => getCachedCoinTextureSet(symbol, tierConfig, maxAnisotropy),
+    [symbol, tierConfig, maxAnisotropy]
+  );
+  const edgeMaps = useMemo(
+    () => getCachedCoinEdgeMaps(tierConfig, maxAnisotropy),
+    [tierConfig, maxAnisotropy]
+  );
+
+  // Calibrated base emissive (kept crisp & restrained so symbols never clip)
+  const baseEmissive = selected ? (exchangeDirection === 'buy' ? 0.09 : 0.05) : 0.015;
+
+  const materials = useMemo(() => {
+    if (def.representation === 'eth-crystal') {
+      const outerUpper = new THREE.MeshPhysicalMaterial({
+        color: tierConfig.enableEthTransmission ? '#DCE4F7' : '#C3CBE0',
+        flatShading: true,
+        metalness: tierConfig.enableEthTransmission ? 0.16 : 0.78,
+        roughness: tierConfig.enableEthTransmission ? 0.07 : 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        iridescence: 0.45,
+        iridescenceIOR: 1.38,
+        iridescenceThicknessRange: [160, 420],
+        ior: 1.54,
+        transmission: tierConfig.enableEthTransmission ? 0.54 : 0,
+        thickness: 0.55,
+        attenuationColor: new THREE.Color('#6366F1'),
+        attenuationDistance: 1.25,
+        envMapIntensity: 1.45,
+        emissive: new THREE.Color(def.material.accentColor),
+        emissiveIntensity: 0.05,
+      });
+
+      const outerLower = new THREE.MeshPhysicalMaterial({
+        color: tierConfig.enableEthTransmission ? '#8B95B5' : '#586075',
+        flatShading: true,
+        metalness: tierConfig.enableEthTransmission ? 0.24 : 0.84,
+        roughness: tierConfig.enableEthTransmission ? 0.1 : 0.18,
+        clearcoat: 0.96,
+        clearcoatRoughness: 0.07,
+        iridescence: 0.35,
+        iridescenceIOR: 1.36,
+        ior: 1.52,
+        transmission: tierConfig.enableEthTransmission ? 0.42 : 0,
+        thickness: 0.5,
+        attenuationColor: new THREE.Color('#4338CA'),
+        attenuationDistance: 1.1,
+        envMapIntensity: 1.35,
+        emissive: new THREE.Color(def.material.accentColor),
+        emissiveIntensity: 0.035,
+      });
+
+      const coreUpper = new THREE.MeshStandardMaterial({
+        color: '#9BA8D1',
+        flatShading: true,
+        metalness: 0.94,
+        roughness: 0.14,
+        envMapIntensity: 1.35,
+      });
+
+      const coreLower = new THREE.MeshStandardMaterial({
+        color: '#475569',
+        flatShading: true,
+        metalness: 0.92,
+        roughness: 0.18,
+        envMapIntensity: 1.25,
+      });
+
+      return { kind: 'eth' as const, outerUpper, outerLower, coreUpper, coreLower };
+    }
+
+    if (def.representation === 'sol-bars') {
+      const chassis = new THREE.MeshPhysicalMaterial({
+        color: '#14151D',
+        metalness: 0.84,
+        roughness: 0.68,
+        bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
+        bumpScale: 0.01,
+        roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.22,
+        envMapIntensity: 1.18,
+      });
+
+      const rim = new THREE.MeshStandardMaterial({
+        color: '#2E2F42',
+        metalness: 0.94,
+        roughness: 0.65,
+        bumpMap: tierConfig.enableNormalMaps ? edgeMaps.bumpMap : null,
+        bumpScale: 0.012,
+        roughnessMap: tierConfig.enableRoughnessMaps ? edgeMaps.roughnessMap : null,
+        envMapIntensity: 1.25,
+      });
+
+      const mkBar = (tintHex: string, emissiveHex: string, idx: number) => {
+        const mat = new THREE.MeshPhysicalMaterial({
+          map: coinTexSet.faceMap,
+          color: tintHex,
+          metalness: 0.62,
+          roughness: 0.14,
+          bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
+          bumpScale: 0.008,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.06,
+          iridescence: 1.0,
+          iridescenceIOR: 1.42,
+          iridescenceThicknessRange: [180, 520],
+          envMapIntensity: 1.32,
+          emissive: new THREE.Color(emissiveHex),
+          emissiveIntensity: 0.04,
+        });
+        if (tierConfig.enableCustomShaders) {
+          applySolanaIridescentShader(mat, `${tierConfig.tier}-${idx}`);
+        }
+        return mat;
+      };
+
+      const barTop = mkBar('#00FFA3', '#03E1FF', 0);
+      const barMid = mkBar('#03E1FF', '#03E1FF', 1);
+      const barBot = mkBar('#DC1FFF', '#9945FF', 2);
+
+      return { kind: 'sol' as const, chassis, rim, barTop, barMid, barBot };
+    }
+
+    const isBrushedBullion = def.material.surfaceFinish === 'brushed-gold';
+    const frontMat = new THREE.MeshPhysicalMaterial({
+      map: coinTexSet.faceMap,
+      bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
+      bumpScale: symbol === 'BTC' ? 0.024 : 0.02,
+      roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
+      metalnessMap: coinTexSet.metalnessMap,
+      metalness: def.material.metalness,
+      roughness: def.material.roughness,
+      clearcoat: def.material.clearcoat,
+      clearcoatRoughness: isBrushedBullion ? 0.16 : 0.1,
+      anisotropy: isBrushedBullion ? 0.65 : 0.15,
+      envMapIntensity: def.material.envMapIntensity,
+      emissive: new THREE.Color(def.material.accentColor),
+      emissiveIntensity: 0.02,
+    });
+
+    const backMat = new THREE.MeshPhysicalMaterial({
+      map: coinTexSet.faceMap,
+      bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
+      bumpScale: symbol === 'BTC' ? 0.024 : 0.02,
+      roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
+      metalnessMap: coinTexSet.metalnessMap,
+      metalness: def.material.metalness,
+      roughness: def.material.roughness,
+      clearcoat: def.material.clearcoat,
+      clearcoatRoughness: isBrushedBullion ? 0.16 : 0.1,
+      anisotropy: isBrushedBullion ? 0.65 : 0.15,
+      envMapIntensity: def.material.envMapIntensity,
+    });
+
+    if (tierConfig.enableCustomShaders) {
+      applyMedallionShader(frontMat, {
+        cacheKey: `${symbol}-front-${tierConfig.tier}`,
+        accentColor: def.material.accentColor,
+        sheenStrength: isBrushedBullion ? 0.12 : 0.09,
+        brushStrength: isBrushedBullion ? 0.11 : 0.05,
+      });
+      applyMedallionShader(backMat, {
+        cacheKey: `${symbol}-back-${tierConfig.tier}`,
+        accentColor: def.material.accentColor,
+        sheenStrength: isBrushedBullion ? 0.09 : 0.07,
+        brushStrength: isBrushedBullion ? 0.11 : 0.05,
+      });
+    }
+
+    const edgeMat = new THREE.MeshPhysicalMaterial({
+      color: def.material.rimColor,
+      metalness: 0.94,
+      roughness: 0.72,
+      bumpMap: tierConfig.enableNormalMaps ? edgeMaps.bumpMap : null,
+      bumpScale: 0.018,
+      roughnessMap: tierConfig.enableRoughnessMaps ? edgeMaps.roughnessMap : null,
+      clearcoat: 0.68,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: def.material.envMapIntensity + 0.12,
+    });
+
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: def.material.rimColor,
+      metalness: 0.94,
+      roughness: 0.18,
+      envMapIntensity: def.material.envMapIntensity + 0.15,
+    });
+
+    return { kind: 'coin' as const, frontMat, backMat, edgeMat, rimMat };
+  }, [symbol, def, tierConfig, coinTexSet, edgeMaps]);
+
+  useEffect(() => {
+    const activeMats: THREE.Material[] =
+      materials.kind === 'eth'
+        ? [materials.outerUpper, materials.outerLower]
+        : materials.kind === 'sol'
+          ? [materials.barTop, materials.barMid, materials.barBot]
+          : [materials.frontMat, materials.backMat];
+    registerShaderMats(activeMats);
+
+    return () => {
+      registerShaderMats([]);
+      if (materials.kind === 'eth') {
+        materials.outerUpper.dispose();
+        materials.outerLower.dispose();
+        materials.coreUpper.dispose();
+        materials.coreLower.dispose();
+      } else if (materials.kind === 'sol') {
+        materials.chassis.dispose();
+        materials.rim.dispose();
+        materials.barTop.dispose();
+        materials.barMid.dispose();
+        materials.barBot.dispose();
+      } else {
+        materials.frontMat.dispose();
+        materials.backMat.dispose();
+        materials.edgeMat.dispose();
+        materials.rimMat.dispose();
+      }
+    };
+  }, [materials, registerShaderMats]);
+
+  useEffect(() => {
+    if (materials.kind === 'eth') {
+      materials.outerUpper.emissiveIntensity = baseEmissive + (hovered ? 0.06 : 0);
+      materials.outerLower.emissiveIntensity = baseEmissive * 0.7 + (hovered ? 0.04 : 0);
+    } else if (materials.kind === 'sol') {
+      const val = baseEmissive * 0.6 + (hovered ? 0.05 : 0);
+      materials.barTop.emissiveIntensity = val;
+      materials.barMid.emissiveIntensity = val;
+      materials.barBot.emissiveIntensity = val * 1.1;
+    } else {
+      materials.frontMat.emissiveIntensity = baseEmissive * 0.45 + (hovered ? 0.035 : 0);
+      materials.frontMat.envMapIntensity =
+        def.material.envMapIntensity + (hovered ? 0.28 : 0);
+    }
+  }, [materials, baseEmissive, hovered, def.material.envMapIntensity]);
+
+  if (materials.kind === 'eth') {
     return (
       <group>
-        <mesh geometry={customGeos.ethUpper} position={[0, hovered ? 0.125 : 0.1, 0]}>
-          <meshPhysicalMaterial
-            color="#B8BDCB"
-            metalness={0.82}
-            roughness={hovered ? 0.1 : 0.14}
-            clearcoat={1.0}
-            envMapIntensity={envIntensity}
-            emissive={def.material.accentColor}
-            emissiveIntensity={activeEmissive * 0.95}
-          />
-        </mesh>
-        <mesh geometry={customGeos.ethLower} position={[0, hovered ? -0.06 : -0.04, 0]}>
-          <meshPhysicalMaterial
-            color="#4B505E"
-            metalness={0.84}
-            roughness={hovered ? 0.14 : 0.18}
-            clearcoat={0.95}
-            envMapIntensity={envIntensity}
-            emissive={def.material.accentColor}
-            emissiveIntensity={activeEmissive * 0.7}
-          />
-        </mesh>
+        <mesh
+          geometry={sharedGeos.ethUpper}
+          material={materials.outerUpper}
+          position={[0, hovered ? 0.125 : 0.1, 0]}
+        />
+        <mesh
+          geometry={sharedGeos.ethUpper}
+          material={materials.coreUpper}
+          position={[0, hovered ? 0.125 : 0.1, 0]}
+          scale={[0.66, 0.7, 0.62]}
+        />
+        <mesh
+          geometry={sharedGeos.ethLower}
+          material={materials.outerLower}
+          position={[0, hovered ? -0.06 : -0.04, 0]}
+        />
+        <mesh
+          geometry={sharedGeos.ethLower}
+          material={materials.coreLower}
+          position={[0, hovered ? -0.06 : -0.04, 0]}
+          scale={[0.66, 0.7, 0.62]}
+        />
         <mesh position={[0, 0.03, 0]}>
           <boxGeometry args={[0.66, 0.035, 0.15]} />
-          <meshStandardMaterial color="#E8E8F0" metalness={0.95} roughness={0.14} />
+          <meshStandardMaterial
+            color="#E2E8F0"
+            metalness={0.96}
+            roughness={0.12}
+            envMapIntensity={1.35}
+          />
         </mesh>
       </group>
     );
   }
 
-  if (def.representation === 'sol-bars') {
+  if (materials.kind === 'sol') {
     return (
       <group>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.chassis}>
           <cylinderGeometry args={[r, r, 0.09, segs]} />
-          <meshPhysicalMaterial
-            color="#15151C"
-            metalness={0.8}
-            roughness={0.26}
-            clearcoat={0.65}
-            envMapIntensity={envIntensity}
+        </mesh>
+        <mesh material={materials.rim}>
+          <torusGeometry
+            args={[r, 0.04, tierConfig.torusRadialSegments, tierConfig.torusTubularSegments]}
           />
         </mesh>
-        <mesh>
-          <torusGeometry args={[r, 0.04, 16, segs]} />
-          <meshStandardMaterial color="#2D2C3D" metalness={0.9} roughness={0.22} />
-        </mesh>
-        <mesh ref={solTopRef} geometry={customGeos.solUp} position={[0, 0.34, 0.075]}>
-          <meshPhysicalMaterial
-            map={faceTex}
-            color="#00FFA3"
-            metalness={0.55}
-            roughness={0.14}
-            clearcoat={1}
-            iridescence={0.85}
-            emissive="#03E1FF"
-            emissiveIntensity={activeEmissive * 0.65}
-          />
-        </mesh>
-        <mesh ref={solMidRef} geometry={customGeos.solDown} position={[0, 0, 0.075]}>
-          <meshPhysicalMaterial
-            map={faceTex}
-            color="#03E1FF"
-            metalness={0.55}
-            roughness={0.14}
-            clearcoat={1}
-            iridescence={0.85}
-            emissive="#03E1FF"
-            emissiveIntensity={activeEmissive * 0.65}
-          />
-        </mesh>
-        <mesh ref={solBotRef} geometry={customGeos.solUp} position={[0, -0.34, 0.075]}>
-          <meshPhysicalMaterial
-            map={faceTex}
-            color="#DC1FFF"
-            metalness={0.55}
-            roughness={0.14}
-            clearcoat={1}
-            iridescence={0.85}
-            emissive="#9945FF"
-            emissiveIntensity={activeEmissive * 0.75}
-          />
-        </mesh>
+        <mesh
+          ref={solTopRef}
+          geometry={sharedGeos.solUp}
+          material={materials.barTop}
+          position={[0, 0.34, 0.075]}
+        />
+        <mesh
+          ref={solMidRef}
+          geometry={sharedGeos.solDown}
+          material={materials.barMid}
+          position={[0, 0, 0.075]}
+        />
+        <mesh
+          ref={solBotRef}
+          geometry={sharedGeos.solUp}
+          material={materials.barBot}
+          position={[0, -0.34, 0.075]}
+        />
       </group>
     );
   }
 
   return (
     <group>
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.edgeMat}>
         <cylinderGeometry args={[r, r, thick, segs]} />
-        <meshPhysicalMaterial
-          color={def.material.rimColor}
-          metalness={0.92}
-          roughness={0.2}
-          clearcoat={0.75}
-          envMapIntensity={envIntensity}
+      </mesh>
+      <mesh material={materials.rimMat}>
+        <torusGeometry
+          args={[r, rimTube, tierConfig.torusRadialSegments, tierConfig.torusTubularSegments]}
         />
       </mesh>
-      <mesh>
-        <torusGeometry args={[r, rimTube, 16, segs]} />
-        <meshStandardMaterial
-          color={def.material.rimColor}
-          metalness={0.9}
-          roughness={0.2}
-        />
-      </mesh>
-      <mesh position={[0, 0, thick * 0.54]}>
+      <mesh position={[0, 0, thick * 0.54]} material={materials.frontMat}>
         <circleGeometry args={[r * 0.935, segs]} />
-        <meshPhysicalMaterial
-          map={faceTex}
-          metalness={def.material.metalness}
-          roughness={hovered ? Math.max(0.1, def.material.roughness * 0.8) : def.material.roughness}
-          clearcoat={def.material.clearcoat}
-          envMapIntensity={envIntensity}
-          emissive={def.material.accentColor}
-          emissiveIntensity={activeEmissive}
-        />
       </mesh>
-      <mesh position={[0, 0, -thick * 0.54]} rotation={[0, Math.PI, 0]}>
+      <mesh
+        position={[0, 0, -thick * 0.54]}
+        rotation={[0, Math.PI, 0]}
+        material={materials.backMat}
+      >
         <circleGeometry args={[r * 0.935, segs]} />
-        <meshPhysicalMaterial
-          map={faceTex}
-          metalness={def.material.metalness}
-          roughness={def.material.roughness}
-          clearcoat={def.material.clearcoat}
-          envMapIntensity={envIntensity}
-        />
       </mesh>
     </group>
   );
@@ -319,9 +514,9 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
   onStartDirectDrag,
   onHoverAsset,
   isSoftwareGl,
+  qualityTier,
 }) => {
-  const { camera, size } = useThree();
-  // Keyed strictly by stable CryptoAssetId, never by array index
+  const { camera, size, gl } = useThree();
   const rigMapRef = useRef<Record<string, TokenRigRefs>>({});
   const rigInitializedRef = useRef<Record<string, boolean>>({});
   const tapPulseMapRef = useRef<Record<string, number>>({});
@@ -332,6 +527,27 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
   }>({ top: null, mid: null, bot: null });
   const [hoveredSymbol, setHoveredSymbol] = useState<VisualTokenSymbol | null>(null);
 
+  const tierConfig = useMemo(() => getQualityTierConfig(qualityTier), [qualityTier]);
+  const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
+
+  const sharedGeos = useMemo<SharedTokenGeometries>(() => {
+    return {
+      solUp: createSolanaBarGeometry(1, tierConfig.bevelSegments),
+      solDown: createSolanaBarGeometry(-1, tierConfig.bevelSegments),
+      ethUpper: createEthereumHalfGeometry(true, tierConfig.bevelSegments),
+      ethLower: createEthereumHalfGeometry(false, tierConfig.bevelSegments),
+    };
+  }, [tierConfig.bevelSegments]);
+
+  useEffect(() => {
+    return () => {
+      sharedGeos.solUp.dispose();
+      sharedGeos.solDown.dispose();
+      sharedGeos.ethUpper.dispose();
+      sharedGeos.ethLower.dispose();
+    };
+  }, [sharedGeos]);
+
   const ensureRig = (id: CryptoAssetId): TokenRigRefs => {
     if (!rigMapRef.current[id]) {
       rigMapRef.current[id] = {
@@ -340,6 +556,7 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         selectionGroup: null,
         hoverGroup: null,
         dragGroup: null,
+        shaderMats: [],
       };
     }
     return rigMapRef.current[id];
@@ -420,7 +637,6 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         draggedAssetRef.current?.kind === 'token' &&
         draggedAssetRef.current.id === id;
 
-      // Differentiated hover responsiveness & motion personality by sculpture archetype
       const hoverDamp =
         def.representation === 'sol-bars'
           ? 13.5
@@ -435,7 +651,6 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         delta
       );
 
-      // Mobile touch tap-depth pulse decay
       const tapPulse = THREE.MathUtils.damp(
         tapPulseMapRef.current[id] ?? 0,
         0,
@@ -444,7 +659,15 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
       );
       tapPulseMapRef.current[id] = tapPulse > 0.002 ? tapPulse : 0;
 
-      // Update angular inertia / settle back cleanly in non-inspection scenes
+      // Update custom material shader uniforms cleanly in lockstep with hover/selection
+      const activeShaderLevel = Math.min(
+        1,
+        interaction.hoverAmount + (isDragged ? 0.65 : 0) + tapPulse * 0.5
+      );
+      for (const mat of rig.shaderMats) {
+        updateShaderUniforms(mat, elapsed + phase, activeShaderLevel, isSelected);
+      }
+
       if (!interaction.isDragging) {
         const decay = Math.exp(-5.4 * delta);
         if (
@@ -460,7 +683,6 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
           interaction.velRotX *= decay;
           interaction.velRotY *= decay;
         }
-        // In non-showcase scenes (Hero / Footer / Contact), gently return temporary drag tilt
         if (targetPose.inspectionWeight < 0.15) {
           interaction.dragRotX = THREE.MathUtils.damp(
             interaction.dragRotX,
@@ -477,7 +699,7 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         }
       }
 
-      // Layer 1: Scene-controlled base transform (snap initial frame-0 deep-link pose, then smoothly damp)
+      // Layer 1: Scene-controlled base transform
       const sg = rig.sceneGroup;
       if (!rigInitializedRef.current[id]) {
         rigInitializedRef.current[id] = true;
@@ -503,7 +725,7 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         sg.visible = targetPose.visible || nextScale > 0.075;
       }
 
-      // Layer 2: Ambient organic motion (distinct per-asset phase, bounded to prevent edge-on stalls)
+      // Layer 2: Ambient organic motion
       if (rig.ambientGroup) {
         const ag = rig.ambientGroup;
         const dragAtten = isDragged ? 0.15 : 1 - interaction.hoverAmount * 0.55;
@@ -718,7 +940,12 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
                       selected={symbol === selectedAsset}
                       hovered={hoveredSymbol === symbol}
                       exchangeDirection={exchangeDirection}
-                      isSoftwareGl={isSoftwareGl}
+                      tierConfig={tierConfig}
+                      maxAnisotropy={maxAnisotropy}
+                      sharedGeos={sharedGeos}
+                      registerShaderMats={(mats) => {
+                        rig.shaderMats = mats;
+                      }}
                       solTopRef={
                         isSol
                           ? (el) => {

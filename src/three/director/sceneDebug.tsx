@@ -59,6 +59,13 @@ const DevSceneDiagnosticsInner: React.FC = () => {
         {snap.draggedAsset ? `${snap.draggedAsset.kind}:${snap.draggedAsset.id}` : 'none'}
       </div>
       <div>priority: {snap.interactionPriority}</div>
+      {snap.renderingMetrics && (
+        <div>
+          gpu: {snap.renderingMetrics.qualityTier} | dc: {snap.renderingMetrics.drawCalls} | geo:{' '}
+          {snap.renderingMetrics.geometries} | tex: {snap.renderingMetrics.textures} |{' '}
+          {snap.renderingMetrics.estimatedFps}fps ({snap.renderingMetrics.avgFrameMs}ms)
+        </div>
+      )}
     </aside>
   );
 };

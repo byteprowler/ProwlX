@@ -138,4 +138,15 @@ export interface SceneDirectorTelemetry {
   interactionPriority: InteractionPriority;
   activeTransitionCount: number;
   viewportMode: string;
+  renderingMetrics?: {
+    qualityTier: string;
+    drawCalls: number;
+    triangles: number;
+    geometries: number;
+    textures: number;
+    programs: number;
+    avgFrameMs: number;
+    estimatedFps: number;
+    postProcessing: boolean;
+  };
 }

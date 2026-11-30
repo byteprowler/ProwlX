@@ -7,7 +7,14 @@ import { AtmosphereBackdrop, StudioEnvironment } from '@/src/three/AtmosphereBac
 import { CryptoTokens3D } from '@/src/three/CryptoTokens3D';
 import { GiftCards3D } from '@/src/three/GiftCards3D';
 import { UniverseFallback } from '@/src/three/UniverseFallback';
-import { getSceneViewportProfile } from '@/src/three/responsiveScene';
+import { PostProcessingRig } from '@/src/three/PostProcessingRig';
+import { disposeAllProceduralTextures } from '@/src/three/proceduralTextures';
+import {
+  getQualityTierConfig,
+  RenderingQualityTier,
+  resolveRenderingQualityTier,
+} from '@/src/three/qualityTiers';
+import { getSceneViewportProfile, SceneViewportMode } from '@/src/three/responsiveScene';
 import {
   blendCameraPoses,
   resolveCameraPose,
@@ -105,7 +112,16 @@ const SceneDirectorController: React.FC<{
   lastSelectionAtRef: React.MutableRefObject<number>;
   isSoftwareRenderer: boolean;
   reducedMotion: boolean;
-}> = ({ activeTokenPosRef, lastSelectionAtRef, isSoftwareRenderer, reducedMotion }) => {
+  qualityTier: RenderingQualityTier;
+  postProcessingActive: boolean;
+}> = ({
+  activeTokenPosRef,
+  lastSelectionAtRef,
+  isSoftwareRenderer,
+  reducedMotion,
+  qualityTier,
+  postProcessingActive,
+}) => {
   const {
     setStage,
     mobileMenuOpen,
@@ -122,10 +138,11 @@ const SceneDirectorController: React.FC<{
     draggedAssetRef,
   } = useExperience();
 
-  const { camera, size } = useThree();
+  const { camera, size, gl } = useThree();
   const lookCurrent = useRef({ x: 0, y: 0 });
   const localLightRef = useRef<THREE.PointLight>(null);
   const cameraInitializedRef = useRef(false);
+  const emaFrameMsRef = useRef(16.67);
 
   const prevScrollYRef = useRef<number>(
     typeof window !== 'undefined' ? window.scrollY : 0
@@ -135,6 +152,8 @@ const SceneDirectorController: React.FC<{
   const previousSceneRef = useRef<SceneId>('hero');
 
   useFrame((_, rawDelta) => {
+    const frameMs = Math.min(250, Math.max(1, rawDelta * 1000));
+    emaFrameMsRef.current = emaFrameMsRef.current * 0.9 + frameMs * 0.1;
     const delta = Math.min(rawDelta, 0.05);
     const profile = getSceneViewportProfile(size.width, size.height, isSoftwareRenderer);
 
@@ -391,6 +410,17 @@ const SceneDirectorController: React.FC<{
       interactionPriority: priority,
       activeTransitionCount: nextChoreo.activeTransitionCount,
       viewportMode: profile.mode,
+      renderingMetrics: {
+        qualityTier,
+        drawCalls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+        programs: gl.info.programs?.length ?? 0,
+        avgFrameMs: Number(emaFrameMsRef.current.toFixed(2)),
+        estimatedFps: Math.round(1000 / Math.max(1, emaFrameMsRef.current)),
+        postProcessing: postProcessingActive,
+      },
     });
   });
 
@@ -437,8 +467,18 @@ export const UniverseCanvas: React.FC = () => {
   const [pageVisible, setPageVisible] = useState(
     () => (typeof document === 'undefined' ? true : document.visibilityState !== 'hidden')
   );
+  const [viewportMode, setViewportMode] = useState<SceneViewportMode>(() =>
+    typeof window === 'undefined'
+      ? 'desktop'
+      : getSceneViewportProfile(window.innerWidth, window.innerHeight, false).mode
+  );
   const activeTokenPosRef = useRef(new THREE.Vector3(2.45, 0.58, 0.9));
   const lastSelectionAtRef = useRef<number>(0);
+
+  const qualityTier = resolveRenderingQualityTier(isSoftwareRenderer, viewportMode);
+  const tierConfig = getQualityTierConfig(qualityTier);
+  const postProcessingActive =
+    tierConfig.enablePostProcessing && !isSoftwareRenderer && !reducedMotion;
 
   const dragRef = useRef<{
     active: boolean;
@@ -457,6 +497,26 @@ export const UniverseCanvas: React.FC = () => {
   useEffect(() => {
     lastSelectionAtRef.current = Date.now();
   }, [selectedAsset, selectedCardId]);
+
+  useEffect(() => {
+    const syncMode = () => {
+      const next = getSceneViewportProfile(
+        window.innerWidth,
+        window.innerHeight,
+        isSoftwareRenderer
+      ).mode;
+      setViewportMode((prev) => (prev === next ? prev : next));
+    };
+    syncMode();
+    window.addEventListener('resize', syncMode, { passive: true });
+    return () => window.removeEventListener('resize', syncMode);
+  }, [isSoftwareRenderer]);
+
+  useEffect(() => {
+    return () => {
+      disposeAllProceduralTextures();
+    };
+  }, []);
 
   useEffect(() => {
     if (mobileMenuOpen && dragRef.current.active) {
@@ -582,7 +642,7 @@ export const UniverseCanvas: React.FC = () => {
           powerPreference: 'high-performance',
           alpha: false,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.12,
+          toneMappingExposure: 1.06,
         }}
         onCreated={({ gl, scene }) => {
           scene.fog = new THREE.FogExp2('#05040A', 0.028);
@@ -608,19 +668,21 @@ export const UniverseCanvas: React.FC = () => {
         }}
       >
         <ViewportResizeSync isSoftwareRenderer={isSoftwareRenderer} />
-        <StudioEnvironment />
+        <StudioEnvironment qualityTier={qualityTier} />
         <SceneDirectorController
           activeTokenPosRef={activeTokenPosRef}
           lastSelectionAtRef={lastSelectionAtRef}
           isSoftwareRenderer={isSoftwareRenderer}
           reducedMotion={reducedMotion}
+          qualityTier={qualityTier}
+          postProcessingActive={postProcessingActive}
         />
 
-        {/* Balanced neutral-cool + violet nocturnal studio 3-point lighting */}
-        <hemisphereLight args={['#E2E4F8', '#080612', 0.72]} />
-        <directionalLight position={[4.5, 5.2, 6.0]} intensity={2.05} color="#F8FAFC" />
-        <directionalLight position={[-5.5, -2.0, -3.5]} intensity={1.35} color="#7C3AED" />
-        <directionalLight position={[0, -4.5, 3.0]} intensity={0.45} color="#38BDF8" />
+        {/* Balanced warm champagne key + cool violet/cyan nocturnal studio 3-point lighting */}
+        <hemisphereLight args={['#E2E8F0', '#090714', 0.68]} />
+        <directionalLight position={[4.5, 5.2, 6.0]} intensity={1.95} color="#FFF7ED" />
+        <directionalLight position={[-5.5, -2.0, -3.5]} intensity={1.4} color="#8B5CF6" />
+        <directionalLight position={[0, -4.5, 3.0]} intensity={0.48} color="#38BDF8" />
 
         <AtmosphereBackdrop
           choreographyRef={choreographyRef}
@@ -654,6 +716,7 @@ export const UniverseCanvas: React.FC = () => {
           }
           onHoverAsset={(id, hovered) => setAssetHovered('token', id, hovered)}
           isSoftwareGl={isSoftwareRenderer}
+          qualityTier={qualityTier}
         />
 
         <GiftCards3D
@@ -679,7 +742,10 @@ export const UniverseCanvas: React.FC = () => {
           }
           onHoverAsset={(id, hovered) => setAssetHovered('card', id, hovered)}
           isSoftwareGl={isSoftwareRenderer}
+          qualityTier={qualityTier}
         />
+
+        <PostProcessingRig enabled={postProcessingActive} />
       </Canvas>
     </div>
   );

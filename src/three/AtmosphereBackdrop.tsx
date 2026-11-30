@@ -8,15 +8,20 @@ import { resolveSceneLighting } from '@/src/three/director/sceneDefinitions';
 import { ScrollChoreographyState } from '@/src/three/director/types';
 import { CryptoSymbol } from '@/src/types';
 
-export const StudioEnvironment: React.FC = () => {
+import { getQualityTierConfig, RenderingQualityTier } from '@/src/three/qualityTiers';
+
+export const StudioEnvironment: React.FC<{ qualityTier: RenderingQualityTier }> = ({
+  qualityTier,
+}) => {
   const { gl, scene } = useThree();
+  const sigma = getQualityTierConfig(qualityTier).pmremBlurSigma;
 
   useEffect(() => {
     const pmremGenerator = new THREE.PMREMGenerator(gl);
     const roomEnv = new RoomEnvironment();
-    const envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    const envTarget = pmremGenerator.fromScene(roomEnv, sigma);
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 0.9;
 
     return () => {
       scene.environment = null;
@@ -24,7 +29,7 @@ export const StudioEnvironment: React.FC = () => {
       roomEnv.dispose();
       pmremGenerator.dispose();
     };
-  }, [gl, scene]);
+  }, [gl, scene, sigma]);
 
   return null;
 };

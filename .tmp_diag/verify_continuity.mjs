@@ -40,7 +40,7 @@ async function waitForSettledScene(page, expectedScene, timeoutMs = 4500) {
 async function main() {
   const browser = await chromium.launch({
     executablePath: CHROME_PATH,
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl'],
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'],
   });
 
   const results = {};
@@ -58,7 +58,7 @@ async function main() {
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('canvas', { timeout: 15000 });
     await waitForSettledScene(page, 'hero');
 
@@ -90,7 +90,7 @@ async function main() {
     assert.equal(testA.sameCanvas, true);
     assert.equal(testA.canvasCount, 1);
     assert.ok(testA.heading?.includes('ETH'), `Expected ETH heading, got ${testA.heading}`);
-    await cdpScreenshot(page, '/.tmp_diag/cont_1440_exchange.png');
+    await cdpScreenshot(page, '/app/applet/.tmp_diag/cont_1440_exchange.png');
     results.testA = { ok: true, scene: testA.telemetry.activeScene, asset: testA.telemetry.selectedAsset };
 
     // Return to Universe -> TEST B: Universe -> Gift Cards via Hero CTA
@@ -108,7 +108,7 @@ async function main() {
     assert.equal(testB.telemetry.activeScene, 'giftcards');
     assert.equal(testB.telemetry.transitionIntent, 'universe-to-giftcards');
     assert.equal(testB.sameCanvas, true);
-    await cdpScreenshot(page, '/.tmp_diag/cont_1440_giftcards.png');
+    await cdpScreenshot(page, '/app/applet/.tmp_diag/cont_1440_giftcards.png');
     results.testB = { ok: true, scene: testB.telemetry.activeScene, intent: testB.telemetry.transitionIntent };
 
     // TEST C: Repeated Exchange <-> Gift Cards round-trips + in-memory draft retention
@@ -254,7 +254,7 @@ async function main() {
       const p = await ctx.newPage();
       const errs = [];
       p.on('pageerror', (e) => errs.push(e.message));
-      await p.goto(`${BASE_URL}${path}`, { waitUntil: 'networkidle' });
+      await p.goto(`${BASE_URL}${path}`, { waitUntil: 'domcontentloaded' });
       await p.waitForSelector('canvas', { timeout: 15000 });
       await waitForSettledScene(p, expectedScene);
       const snap = await p.evaluate(() => window.__PROWLX_SCENE_DIRECTOR__);
@@ -277,7 +277,7 @@ async function main() {
     const mPage = await mobileCtx.newPage();
     const mErrs = [];
     mPage.on('pageerror', (e) => mErrs.push(e.message));
-    await mPage.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await mPage.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
     await mPage.waitForSelector('canvas', { timeout: 15000 });
     await waitForSettledScene(mPage, 'hero');
 
@@ -285,13 +285,13 @@ async function main() {
     await mPage.waitForSelector('[role="dialog"][aria-label="Mobile navigation"]');
     await mPage.locator('[role="dialog"] a[href="/exchange"]').tap();
     await waitForSettledScene(mPage, 'exchange');
-    await cdpScreenshot(mPage, '/.tmp_diag/cont_390_exchange.png');
+    await cdpScreenshot(mPage, '/app/applet/.tmp_diag/cont_390_exchange.png');
 
     await mPage.locator('button[aria-label="Open navigation"]').tap();
     await mPage.waitForSelector('[role="dialog"][aria-label="Mobile navigation"]');
     await mPage.locator('[role="dialog"] a[href="/gift-cards"]').tap();
     await waitForSettledScene(mPage, 'giftcards');
-    await cdpScreenshot(mPage, '/.tmp_diag/cont_390_giftcards.png');
+    await cdpScreenshot(mPage, '/app/applet/.tmp_diag/cont_390_giftcards.png');
 
     const mobileCheck = await mPage.evaluate(() => {
       const r = document.querySelector('canvas')?.getBoundingClientRect();
@@ -320,7 +320,7 @@ async function main() {
       reducedMotion: 'reduce',
     });
     const rmPage = await rmCtx.newPage();
-    await rmPage.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+    await rmPage.goto(`${BASE_URL}/`, { waitUntil: 'domcontentloaded' });
     await rmPage.locator('header nav a[href="/exchange"]').click();
     await rmPage.waitForSelector('#prowlx-crypto-amount');
     await rmPage.locator('header nav a[href="/gift-cards"]').click();
@@ -347,7 +347,7 @@ async function main() {
     const glPage = await noGlCtx.newPage();
     const glErrs = [];
     glPage.on('pageerror', (e) => glErrs.push(e.message));
-    await glPage.goto(`${BASE_URL}/exchange`, { waitUntil: 'networkidle' });
+    await glPage.goto(`${BASE_URL}/exchange`, { waitUntil: 'domcontentloaded' });
     await glPage.fill('#prowlx-crypto-amount', '2');
     await glPage.locator('button[type="submit"]', { hasText: 'Request WhatsApp Quote' }).click();
     await glPage.waitForSelector('[role="dialog"]');
