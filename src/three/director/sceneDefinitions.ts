@@ -115,15 +115,15 @@ const ASSET_ATMOSPHERE_TINT: Record<CryptoSymbol, string> = {
 };
 
 export const SCENE_CAMERA_PRESETS: Record<SceneId, CameraPose> = {
-  hero: { x: 0, y: 0.12, z: 7.4, lx: 0, ly: 0 },
-  tokens: { x: 0.4, y: 0.1, z: 6.1, lx: -0.35, ly: 0.05 },
-  exchange: { x: 0.25, y: 0.05, z: 6.3, lx: -0.65, ly: 0.05 },
-  giftcards: { x: 0.3, y: 0.15, z: 6.2, lx: -0.3, ly: 0.1 },
-  markets: { x: -0.5, y: 0.2, z: 6.8, lx: 0.7, ly: 0.15 },
-  about: { x: 0, y: 0.2, z: 7.8, lx: 0, ly: 0 },
-  contact: { x: -0.25, y: -0.08, z: 7.4, lx: 0, ly: 0 },
-  footer: { x: 0, y: 0.18, z: 8.6, lx: 0, ly: 0.12 },
-  legal: { x: 0, y: 0.4, z: 9.2, lx: 0, ly: 0 },
+  hero: { x: 0, y: 0.12, z: 7.4, lx: 0, ly: 0, fovDelta: 0 },
+  tokens: { x: 0.4, y: 0.1, z: 6.1, lx: -0.35, ly: 0.05, fovDelta: -2.1 },
+  exchange: { x: 0.25, y: 0.05, z: 6.3, lx: -0.65, ly: 0.05, fovDelta: -1.8 },
+  giftcards: { x: 0.3, y: 0.15, z: 6.2, lx: -0.3, ly: 0.1, fovDelta: -1.9 },
+  markets: { x: -0.5, y: 0.2, z: 6.8, lx: 0.7, ly: 0.15, fovDelta: 0.8 },
+  about: { x: 0, y: 0.2, z: 7.8, lx: 0, ly: 0, fovDelta: 1.4 },
+  contact: { x: -0.25, y: -0.08, z: 7.4, lx: 0, ly: 0, fovDelta: 0.8 },
+  footer: { x: 0, y: 0.18, z: 8.6, lx: 0, ly: 0.12, fovDelta: 2.2 },
+  legal: { x: 0, y: 0.4, z: 9.2, lx: 0, ly: 0, fovDelta: 2.8 },
 };
 
 export function resolveSceneLighting(
@@ -201,6 +201,7 @@ export function resolveCameraPose(
     z: preset.z + ctx.profile.cameraZOffset - (ctaFocus ? 0.18 : 0),
     lx: baseLookX + ctx.pointer.x * 0.12 * pScale + focusShiftX,
     ly: baseLookY - ctx.pointer.y * 0.08 * pScale + focusShiftY,
+    fovDelta: preset.fovDelta * (ctx.profile.isCompact ? 0.5 : 1),
   };
 }
 
@@ -671,6 +672,28 @@ export function blendCameraPoses(
     z: THREE.MathUtils.lerp(a.z, b.z, t),
     lx: THREE.MathUtils.lerp(a.lx, b.lx, t),
     ly: THREE.MathUtils.lerp(a.ly, b.ly, t),
+    fovDelta: THREE.MathUtils.lerp(a.fovDelta, b.fovDelta, t),
+  };
+}
+
+/**
+ * Adds a subtle spatial continuity arc during active cross-route handoffs so
+ * selected hero assets travel with graceful orbital depth rather than flat linear cuts.
+ */
+export function applyRouteTransitionArc(
+  pose: TransformPose,
+  t: number,
+  isSelectedHeroAsset: boolean,
+  isCompact: boolean
+): TransformPose {
+  if (!pose.visible || t <= 0.001 || t >= 0.999) return pose;
+  const bell = Math.sin(t * Math.PI);
+  const amp = isCompact ? 0.52 : 1;
+  return {
+    ...pose,
+    y: pose.y + (isSelectedHeroAsset ? 0.16 : -0.05) * bell * amp,
+    z: pose.z + (isSelectedHeroAsset ? 0.34 : -0.28) * bell * amp,
+    ry: pose.ry + (isSelectedHeroAsset ? 0.28 : 0) * bell,
   };
 }
 

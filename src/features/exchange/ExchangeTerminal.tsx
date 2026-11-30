@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Info, ShieldAlert } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Info,
+  Loader2,
+  ShieldAlert,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+import { MOTION_TOKENS } from '@/src/animation/motionTokens';
+import { useReducedMotion } from '@/src/hooks/useReducedMotion';
 import {
   BUSINESS_CONFIG,
   getAssetConfig,
@@ -45,8 +55,10 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
     setSelectedAsset,
     exchangeDirection,
     setExchangeDirection,
+    exchangeDraftRef,
   } = useExperience();
 
+  const reducedMotion = useReducedMotion();
   const { p2p, p2pLoading } = useP2PRates();
 
   useEffect(() => {
@@ -62,17 +74,37 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
     [selectedAsset]
   );
 
-  const [network, setNetwork] = useState<NetworkId>(
-    () => compatibleNetworks[0]?.id ?? 'trc20'
+  const [network, setNetwork] = useState<NetworkId>(() => {
+    const draftNet = exchangeDraftRef.current.network;
+    if (draftNet && compatibleNetworks.some((n) => n.id === draftNet)) {
+      return draftNet;
+    }
+    return compatibleNetworks[0]?.id ?? 'trc20';
+  });
+  const [cryptoAmount, setCryptoAmount] = useState<string>(
+    () => exchangeDraftRef.current.cryptoAmount
   );
-  const [cryptoAmount, setCryptoAmount] = useState<string>('100');
-  const [ngnInput, setNgnInput] = useState<string>('');
-  const [lastEditedField, setLastEditedField] = useState<'crypto' | 'ngn'>('crypto');
-  const [notes, setNotes] = useState<string>('');
+  const [ngnInput, setNgnInput] = useState<string>(
+    () => exchangeDraftRef.current.ngnInput
+  );
+  const [lastEditedField, setLastEditedField] = useState<'crypto' | 'ngn'>(
+    () => exchangeDraftRef.current.lastEditedField
+  );
+  const [notes, setNotes] = useState<string>(() => exchangeDraftRef.current.notes);
   const [error, setError] = useState<string | null>(null);
   const [modalDispatch, setModalDispatch] = useState<WhatsAppDispatchResult | null>(
     null
   );
+
+  useEffect(() => {
+    exchangeDraftRef.current = {
+      network,
+      cryptoAmount,
+      ngnInput,
+      lastEditedField,
+      notes,
+    };
+  }, [network, cryptoAmount, ngnInput, lastEditedField, notes, exchangeDraftRef]);
 
   const assetConfig = useMemo(() => getAssetConfig(selectedAsset), [selectedAsset]);
   const marketEntry = market.prices[selectedAsset];
@@ -172,6 +204,14 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
       ? `Selling ${selectedAsset} to ProwlX`
       : `Buying ${selectedAsset} from ProwlX`;
 
+  const hasAmountInput = cryptoAmount.trim().length > 0;
+  const amountWithinBounds =
+    Number.isFinite(parsedCryptoAmount) &&
+    parsedCryptoAmount >= assetConfig.minAmount &&
+    parsedCryptoAmount <= assetConfig.maxAmount;
+  const cryptoFieldInvalid = Boolean(error) || (hasAmountInput && !amountWithinBounds);
+  const cryptoFieldValid = hasAmountInput && amountWithinBounds && !error;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!Number.isFinite(parsedCryptoAmount) || parsedCryptoAmount <= 0) {
@@ -230,18 +270,30 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
                 key={mode}
                 type="button"
                 role="tab"
+                data-cursor="cta"
                 aria-selected={active}
                 onClick={() => {
                   setExchangeDirection(mode);
                   setError(null);
                 }}
-                className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[#E8E8F0] text-[#05040A]'
-                    : 'text-[#8D899E] hover:text-white'
+                className={`relative min-h-[38px] rounded-full px-5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  active ? 'text-[#05040A]' : 'text-[#8D899E] hover:text-white'
                 }`}
               >
-                {mode === 'sell' ? 'Sell Crypto' : 'Buy Crypto'}
+                {active && (
+                  <motion.span
+                    layoutId="exchange-direction-pill"
+                    transition={{
+                      duration: reducedMotion ? 0 : MOTION_TOKENS.duration.micro,
+                      ease: MOTION_TOKENS.ease.predator,
+                    }}
+                    className="absolute inset-0 rounded-full bg-[#E8E8F0]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">
+                  {mode === 'sell' ? 'Sell Crypto' : 'Buy Crypto'}
+                </span>
               </button>
             );
           })}
@@ -262,6 +314,8 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
                 <button
                   key={item.symbol}
                   type="button"
+                  data-cursor="cta"
+                  data-cursor-label={item.symbol}
                   onClick={() => {
                     setSelectedAsset(item.symbol);
                     setError(null);
@@ -294,6 +348,7 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
                 <button
                   key={net.id}
                   type="button"
+                  data-cursor="cta"
                   onClick={() => setNetwork(net.id)}
                   className={`min-h-[38px] rounded-full px-3.5 py-1.5 font-mono-tabular text-xs font-medium transition-colors whitespace-nowrap ${
                     selected
@@ -313,13 +368,34 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
 
         {/* Amount & Indicative Valuation Inputs */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl bg-[#05040A]/90 p-4 focus-within:ring-1 focus-within:ring-[#A855F7]">
-            <label
-              htmlFor="prowlx-crypto-amount"
-              className="block text-xs text-[#8D899E]"
-            >
-              {exchangeDirection === 'sell' ? 'You send' : 'You receive'} ({selectedAsset})
-            </label>
+          <div
+            className={`rounded-2xl bg-[#05040A]/90 p-4 transition-all duration-150 ${
+              cryptoFieldInvalid
+                ? 'ring-1 ring-[#F59E0B]/80'
+                : cryptoFieldValid
+                  ? 'ring-1 ring-[#34D399]/35 focus-within:ring-[#A855F7]'
+                  : 'ring-1 ring-white/5 hover:ring-white/15 focus-within:ring-[#A855F7]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="prowlx-crypto-amount"
+                className="block text-xs text-[#8D899E]"
+              >
+                {exchangeDirection === 'sell' ? 'You send' : 'You receive'} ({selectedAsset})
+              </label>
+              {cryptoFieldInvalid ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#F59E0B]">
+                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Check range</span>
+                </span>
+              ) : cryptoFieldValid ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#34D399]">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Valid</span>
+                </span>
+              ) : null}
+            </div>
             <div className="mt-2 flex items-baseline justify-between gap-2">
               <input
                 id="prowlx-crypto-amount"
@@ -327,6 +403,8 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
                 inputMode="decimal"
                 step="any"
                 min="0"
+                aria-invalid={cryptoFieldInvalid}
+                aria-describedby={error ? 'prowlx-crypto-error' : undefined}
                 value={cryptoAmount}
                 onChange={(e) => handleCryptoChange(e.target.value)}
                 placeholder={`e.g. ${assetConfig.minAmount}`}
@@ -341,15 +419,33 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[#05040A]/90 p-4 focus-within:ring-1 focus-within:ring-[#D4AF37]">
-            <label
-              htmlFor="prowlx-ngn-reference"
-              className="block text-xs text-[#8D899E]"
-            >
-              {p2p.freshness === 'manual'
-                ? 'Manual operator NGN reference'
-                : 'Indicative NGN settlement'}
-            </label>
+          <div
+            data-cursor={canComputeNgn ? 'native-form' : 'disabled'}
+            data-cursor-label={
+              canComputeNgn ? undefined : p2pLoading ? 'Checking rates' : 'Unavailable'
+            }
+            className={`rounded-2xl bg-[#05040A]/90 p-4 transition-all duration-150 ${
+              canComputeNgn
+                ? 'ring-1 ring-white/5 hover:ring-white/15 focus-within:ring-[#D4AF37]'
+                : 'ring-1 ring-white/5 opacity-90'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="prowlx-ngn-reference"
+                className="block text-xs text-[#8D899E]"
+              >
+                {p2p.freshness === 'manual'
+                  ? 'Manual operator NGN reference'
+                  : 'Indicative NGN settlement'}
+              </label>
+              {p2pLoading && (
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin text-[#D4AF37]"
+                  aria-label="Loading P2P reference rate"
+                />
+              )}
+            </div>
             <div className="mt-2 flex items-baseline justify-between gap-2">
               <input
                 id="prowlx-ngn-reference"
@@ -358,6 +454,10 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
                 step="any"
                 min="0"
                 disabled={!canComputeNgn}
+                data-cursor={canComputeNgn ? 'native-form' : 'disabled'}
+                data-cursor-label={
+                  canComputeNgn ? undefined : p2pLoading ? 'Checking rates' : 'Unavailable'
+                }
                 value={canComputeNgn ? ngnInput : ''}
                 onChange={(e) => handleNgnChange(e.target.value)}
                 placeholder={
@@ -401,7 +501,7 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Timing or settlement preference"
-            className="mt-2 w-full rounded-xl bg-[#05040A]/90 px-4 py-3 text-sm text-white placeholder:text-[#777484]/70 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
+            className="mt-2 w-full rounded-xl bg-[#05040A]/90 px-4 py-3 text-sm text-white ring-1 ring-white/5 placeholder:text-[#777484]/70 transition-all hover:ring-white/15 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
           />
         </div>
 
@@ -453,10 +553,12 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
 
         {error && (
           <div
+            id="prowlx-crypto-error"
             role="alert"
-            className="rounded-xl bg-[#D4AF37]/15 px-4 py-3 text-xs text-[#F3E5AB]"
+            className="flex items-start gap-2.5 rounded-xl bg-[#D4AF37]/15 px-4 py-3 text-xs text-[#F3E5AB] ring-1 ring-[#D4AF37]/30"
           >
-            {error}
+            <AlertCircle className="mt-0.5 h-4 w-4 text-[#D4AF37] shrink-0" aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -468,10 +570,15 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
 
           <MagneticButton
             type="submit"
-            className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-[#E8E8F0] px-7 py-3 text-sm font-semibold text-[#05040A] transition-colors hover:bg-white whitespace-nowrap shrink-0"
+            cursorMode="cta"
+            cursorLabel="Quote"
+            className="group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-[#E8E8F0] px-7 py-3 text-sm font-semibold text-[#05040A] transition-colors hover:bg-white whitespace-nowrap shrink-0"
           >
             <span>Request WhatsApp Quote</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight
+              className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </MagneticButton>
         </div>
       </form>

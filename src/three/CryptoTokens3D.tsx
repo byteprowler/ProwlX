@@ -13,6 +13,7 @@ import { createAuthenticCoinFaceTexture } from '@/src/three/proceduralTextures';
 import { getSceneViewportProfile } from '@/src/three/responsiveScene';
 import {
   ALL_TOKEN_IDS,
+  applyRouteTransitionArc,
   blendTransformPoses,
   getAssetPhase,
   resolveTokenScenePose,
@@ -110,7 +111,19 @@ const SingleTokenSculpture: React.FC<{
   hovered: boolean;
   exchangeDirection: ExchangeDirection;
   isSoftwareGl: boolean;
-}> = ({ symbol, selected, hovered, exchangeDirection, isSoftwareGl }) => {
+  solTopRef?: React.Ref<THREE.Mesh>;
+  solMidRef?: React.Ref<THREE.Mesh>;
+  solBotRef?: React.Ref<THREE.Mesh>;
+}> = ({
+  symbol,
+  selected,
+  hovered,
+  exchangeDirection,
+  isSoftwareGl,
+  solTopRef,
+  solMidRef,
+  solBotRef,
+}) => {
   const def = CRYPTO_VISUAL_ASSETS[symbol];
   const faceTex = useMemo(() => createAuthenticCoinFaceTexture(symbol), [symbol]);
 
@@ -131,10 +144,23 @@ const SingleTokenSculpture: React.FC<{
   }, [faceTex, customGeos]);
 
   const segs = isSoftwareGl ? 32 : 56;
-  const hoverLift = hovered ? 0.1 : 0;
+  const hoverLift =
+    hovered && def.representation === 'eth-crystal'
+      ? 0.16
+      : hovered && def.representation === 'sol-bars'
+        ? 0.14
+        : hovered
+          ? 0.1
+          : 0;
   const activeEmissive =
     (selected ? (exchangeDirection === 'buy' ? 0.22 : 0.12) : 0.04) + hoverLift;
-  const envIntensity = def.material.envMapIntensity + (hovered ? 0.35 : 0);
+  const envBoost =
+    def.representation === 'eth-crystal'
+      ? 0.55
+      : def.representation === 'sol-bars'
+        ? 0.45
+        : 0.35;
+  const envIntensity = def.material.envMapIntensity + (hovered ? envBoost : 0);
   const r = def.geometry.radius;
   const thick = def.geometry.thickness;
   const rimTube = def.geometry.rimTube;
@@ -142,26 +168,26 @@ const SingleTokenSculpture: React.FC<{
   if (def.representation === 'eth-crystal') {
     return (
       <group>
-        <mesh geometry={customGeos.ethUpper} position={[0, 0.1, 0]}>
+        <mesh geometry={customGeos.ethUpper} position={[0, hovered ? 0.125 : 0.1, 0]}>
           <meshPhysicalMaterial
             color="#B8BDCB"
             metalness={0.82}
-            roughness={0.14}
+            roughness={hovered ? 0.1 : 0.14}
             clearcoat={1.0}
             envMapIntensity={envIntensity}
             emissive={def.material.accentColor}
-            emissiveIntensity={activeEmissive * 0.9}
+            emissiveIntensity={activeEmissive * 0.95}
           />
         </mesh>
-        <mesh geometry={customGeos.ethLower} position={[0, -0.04, 0]}>
+        <mesh geometry={customGeos.ethLower} position={[0, hovered ? -0.06 : -0.04, 0]}>
           <meshPhysicalMaterial
             color="#4B505E"
             metalness={0.84}
-            roughness={0.18}
+            roughness={hovered ? 0.14 : 0.18}
             clearcoat={0.95}
             envMapIntensity={envIntensity}
             emissive={def.material.accentColor}
-            emissiveIntensity={activeEmissive * 0.65}
+            emissiveIntensity={activeEmissive * 0.7}
           />
         </mesh>
         <mesh position={[0, 0.03, 0]}>
@@ -189,7 +215,7 @@ const SingleTokenSculpture: React.FC<{
           <torusGeometry args={[r, 0.04, 16, segs]} />
           <meshStandardMaterial color="#2D2C3D" metalness={0.9} roughness={0.22} />
         </mesh>
-        <mesh geometry={customGeos.solUp} position={[0, 0.34, 0.075]}>
+        <mesh ref={solTopRef} geometry={customGeos.solUp} position={[0, 0.34, 0.075]}>
           <meshPhysicalMaterial
             map={faceTex}
             color="#00FFA3"
@@ -198,10 +224,10 @@ const SingleTokenSculpture: React.FC<{
             clearcoat={1}
             iridescence={0.85}
             emissive="#03E1FF"
-            emissiveIntensity={activeEmissive * 0.6}
+            emissiveIntensity={activeEmissive * 0.65}
           />
         </mesh>
-        <mesh geometry={customGeos.solDown} position={[0, 0, 0.075]}>
+        <mesh ref={solMidRef} geometry={customGeos.solDown} position={[0, 0, 0.075]}>
           <meshPhysicalMaterial
             map={faceTex}
             color="#03E1FF"
@@ -210,10 +236,10 @@ const SingleTokenSculpture: React.FC<{
             clearcoat={1}
             iridescence={0.85}
             emissive="#03E1FF"
-            emissiveIntensity={activeEmissive * 0.6}
+            emissiveIntensity={activeEmissive * 0.65}
           />
         </mesh>
-        <mesh geometry={customGeos.solUp} position={[0, -0.34, 0.075]}>
+        <mesh ref={solBotRef} geometry={customGeos.solUp} position={[0, -0.34, 0.075]}>
           <meshPhysicalMaterial
             map={faceTex}
             color="#DC1FFF"
@@ -222,7 +248,7 @@ const SingleTokenSculpture: React.FC<{
             clearcoat={1}
             iridescence={0.85}
             emissive="#9945FF"
-            emissiveIntensity={activeEmissive * 0.7}
+            emissiveIntensity={activeEmissive * 0.75}
           />
         </mesh>
       </group>
@@ -254,7 +280,7 @@ const SingleTokenSculpture: React.FC<{
         <meshPhysicalMaterial
           map={faceTex}
           metalness={def.material.metalness}
-          roughness={def.material.roughness}
+          roughness={hovered ? Math.max(0.1, def.material.roughness * 0.8) : def.material.roughness}
           clearcoat={def.material.clearcoat}
           envMapIntensity={envIntensity}
           emissive={def.material.accentColor}
@@ -297,6 +323,13 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
   const { camera, size } = useThree();
   // Keyed strictly by stable CryptoAssetId, never by array index
   const rigMapRef = useRef<Record<string, TokenRigRefs>>({});
+  const rigInitializedRef = useRef<Record<string, boolean>>({});
+  const tapPulseMapRef = useRef<Record<string, number>>({});
+  const solBarsRef = useRef<{
+    top: THREE.Mesh | null;
+    mid: THREE.Mesh | null;
+    bot: THREE.Mesh | null;
+  }>({ top: null, mid: null, bot: null });
   const [hoveredSymbol, setHoveredSymbol] = useState<VisualTokenSymbol | null>(null);
 
   const ensureRig = (id: CryptoAssetId): TokenRigRefs => {
@@ -313,9 +346,13 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
   };
 
   useEffect(() => {
-    document.body.style.cursor = hoveredSymbol ? 'grab' : 'auto';
+    if (document.documentElement.classList.contains('prowlx-cursor-ready')) {
+      document.body.style.cursor = '';
+      return;
+    }
+    document.body.style.cursor = hoveredSymbol ? 'grab' : '';
     return () => {
-      document.body.style.cursor = 'auto';
+      document.body.style.cursor = '';
     };
   }, [hoveredSymbol]);
 
@@ -350,7 +387,12 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         { ...sharedEval, scene: choreo.fromScene },
         camera
       );
-      const targetPose = isBlending
+      const def = CRYPTO_VISUAL_ASSETS[id];
+      const phase = getAssetPhase(id);
+      const interaction = getAssetInteractionState('token', id);
+      const isSelected = def.commerciallyAvailable && id === selectedAsset;
+
+      const rawTargetPose = isBlending
         ? blendTransformPoses(
             poseA,
             resolveTokenScenePose(
@@ -361,11 +403,16 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
             choreo.transitionProgress
           )
         : poseA;
+      const targetPose =
+        isBlending && choreo.transitionOwner === 'route'
+          ? applyRouteTransitionArc(
+              rawTargetPose,
+              choreo.transitionProgress,
+              isSelected,
+              profile.isCompact
+            )
+          : rawTargetPose;
 
-      const def = CRYPTO_VISUAL_ASSETS[id];
-      const phase = getAssetPhase(id);
-      const interaction = getAssetInteractionState('token', id);
-      const isSelected = def.commerciallyAvailable && id === selectedAsset;
       const isHovered =
         hoveredAssetRef.current?.kind === 'token' &&
         hoveredAssetRef.current.id === id;
@@ -373,14 +420,29 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         draggedAssetRef.current?.kind === 'token' &&
         draggedAssetRef.current.id === id;
 
-      // Update per-asset hover scalar smoothly (priority yields if actively dragged)
+      // Differentiated hover responsiveness & motion personality by sculpture archetype
+      const hoverDamp =
+        def.representation === 'sol-bars'
+          ? 13.5
+          : def.representation === 'eth-crystal'
+            ? 12.5
+            : 9.5;
       const hoverTarget = isHovered && !isDragged ? 1 : 0;
       interaction.hoverAmount = THREE.MathUtils.damp(
         interaction.hoverAmount,
         hoverTarget,
-        10,
+        hoverDamp,
         delta
       );
+
+      // Mobile touch tap-depth pulse decay
+      const tapPulse = THREE.MathUtils.damp(
+        tapPulseMapRef.current[id] ?? 0,
+        0,
+        7.5,
+        delta
+      );
+      tapPulseMapRef.current[id] = tapPulse > 0.002 ? tapPulse : 0;
 
       // Update angular inertia / settle back cleanly in non-inspection scenes
       if (!interaction.isDragging) {
@@ -415,18 +477,31 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         }
       }
 
-      // Layer 1: Scene-controlled base transform
-      const sceneLambda = isBlending ? 12.5 : 8.0;
+      // Layer 1: Scene-controlled base transform (snap initial frame-0 deep-link pose, then smoothly damp)
       const sg = rig.sceneGroup;
-      sg.position.x = THREE.MathUtils.damp(sg.position.x, targetPose.x, sceneLambda, delta);
-      sg.position.y = THREE.MathUtils.damp(sg.position.y, targetPose.y, sceneLambda, delta);
-      sg.position.z = THREE.MathUtils.damp(sg.position.z, targetPose.z, sceneLambda, delta);
-      sg.rotation.x = THREE.MathUtils.damp(sg.rotation.x, targetPose.rx, sceneLambda, delta);
-      sg.rotation.y = THREE.MathUtils.damp(sg.rotation.y, targetPose.ry, sceneLambda, delta);
-      sg.rotation.z = THREE.MathUtils.damp(sg.rotation.z, targetPose.rz, sceneLambda, delta);
-      const nextScale = THREE.MathUtils.damp(sg.scale.x, targetPose.scale, sceneLambda, delta);
-      sg.scale.setScalar(nextScale);
-      sg.visible = targetPose.visible || nextScale > 0.075;
+      if (!rigInitializedRef.current[id]) {
+        rigInitializedRef.current[id] = true;
+        sg.position.set(targetPose.x, targetPose.y, targetPose.z);
+        sg.rotation.set(targetPose.rx, targetPose.ry, targetPose.rz);
+        sg.scale.setScalar(targetPose.scale);
+        sg.visible = targetPose.visible;
+      } else {
+        const sceneLambda =
+          choreo.transitionOwner === 'route' && isBlending
+            ? 10.2
+            : isBlending
+              ? 12.5
+              : 8.0;
+        sg.position.x = THREE.MathUtils.damp(sg.position.x, targetPose.x, sceneLambda, delta);
+        sg.position.y = THREE.MathUtils.damp(sg.position.y, targetPose.y, sceneLambda, delta);
+        sg.position.z = THREE.MathUtils.damp(sg.position.z, targetPose.z, sceneLambda, delta);
+        sg.rotation.x = THREE.MathUtils.damp(sg.rotation.x, targetPose.rx, sceneLambda, delta);
+        sg.rotation.y = THREE.MathUtils.damp(sg.rotation.y, targetPose.ry, sceneLambda, delta);
+        sg.rotation.z = THREE.MathUtils.damp(sg.rotation.z, targetPose.rz, sceneLambda, delta);
+        const nextScale = THREE.MathUtils.damp(sg.scale.x, targetPose.scale, sceneLambda, delta);
+        sg.scale.setScalar(nextScale);
+        sg.visible = targetPose.visible || nextScale > 0.075;
+      }
 
       // Layer 2: Ambient organic motion (distinct per-asset phase, bounded to prevent edge-on stalls)
       if (rig.ambientGroup) {
@@ -451,25 +526,102 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         selG.position.z = THREE.MathUtils.damp(selG.position.z, 0.06 * selW, 8, delta);
       }
 
-      // Layer 4: Hover interaction (viewer-facing turn, lift, scale)
+      // Layer 4: Representation-specific hover interaction + mobile tap-depth pulse
       if (rig.hoverGroup) {
         const hg = rig.hoverGroup;
         const h = interaction.hoverAmount;
-        const hScale = THREE.MathUtils.damp(hg.scale.x, 1 + 0.1 * h, 10, delta);
+        const scaleBoost =
+          def.representation === 'eth-crystal'
+            ? 0.11
+            : def.representation === 'sol-bars'
+              ? 0.1
+              : 0.095;
+        const liftY = def.representation === 'eth-crystal' ? 0.1 : 0.025;
+        const yawAmp =
+          def.representation === 'eth-crystal'
+            ? 0.36
+            : def.representation === 'sol-bars'
+              ? 0.3
+              : 0.24;
+        const pitchAmp =
+          def.representation === 'sol-bars'
+            ? 0.24
+            : def.representation === 'eth-crystal'
+              ? 0.21
+              : 0.16;
+
+        const hScale = THREE.MathUtils.damp(
+          hg.scale.x,
+          1 + scaleBoost * h + 0.055 * tapPulse,
+          hoverDamp,
+          delta
+        );
         hg.scale.setScalar(hScale);
-        hg.position.z = THREE.MathUtils.damp(hg.position.z, 0.24 * h, 10, delta);
+        hg.position.z = THREE.MathUtils.damp(
+          hg.position.z,
+          0.24 * h + 0.18 * tapPulse,
+          hoverDamp,
+          delta
+        );
+        hg.position.y = THREE.MathUtils.damp(hg.position.y, liftY * h, hoverDamp, delta);
         hg.rotation.y = THREE.MathUtils.damp(
           hg.rotation.y,
-          pointerRef.current.x * 0.24 * h,
-          10,
+          pointerRef.current.x * yawAmp * h,
+          hoverDamp,
           delta
         );
         hg.rotation.x = THREE.MathUtils.damp(
           hg.rotation.x,
-          -pointerRef.current.y * 0.16 * h,
-          10,
+          -pointerRef.current.y * pitchAmp * h,
+          hoverDamp,
           delta
         );
+      }
+
+      // Layer 4b: Dynamic 3-bar separation for SOL layered sculpture
+      if (def.representation === 'sol-bars') {
+        const split = Math.min(
+          1,
+          interaction.hoverAmount +
+            tapPulse * 0.7 +
+            (isDragged ? 0.85 : isSelected && targetPose.inspectionWeight > 0.35 ? 0.25 : 0)
+        );
+        if (solBarsRef.current.top) {
+          solBarsRef.current.top.position.z = THREE.MathUtils.damp(
+            solBarsRef.current.top.position.z,
+            0.075 + split * 0.052,
+            13,
+            delta
+          );
+          solBarsRef.current.top.position.x = THREE.MathUtils.damp(
+            solBarsRef.current.top.position.x,
+            pointerRef.current.x * 0.028 * interaction.hoverAmount,
+            13,
+            delta
+          );
+        }
+        if (solBarsRef.current.mid) {
+          solBarsRef.current.mid.position.z = THREE.MathUtils.damp(
+            solBarsRef.current.mid.position.z,
+            0.075 + split * 0.022,
+            13,
+            delta
+          );
+        }
+        if (solBarsRef.current.bot) {
+          solBarsRef.current.bot.position.z = THREE.MathUtils.damp(
+            solBarsRef.current.bot.position.z,
+            0.075 - split * 0.012,
+            13,
+            delta
+          );
+          solBarsRef.current.bot.position.x = THREE.MathUtils.damp(
+            solBarsRef.current.bot.position.x,
+            -pointerRef.current.x * 0.024 * interaction.hoverAmount,
+            13,
+            delta
+          );
+        }
       }
 
       // Layer 5: User drag / inspection rotation
@@ -477,10 +629,15 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         const dg = rig.dragGroup;
         const dragApplyWeight = isDragged
           ? 1
-          : THREE.MathUtils.clamp(targetPose.inspectionWeight + (Math.abs(interaction.dragRotY) > 0.01 ? 0.15 : 0), 0, 1);
+          : THREE.MathUtils.clamp(
+              targetPose.inspectionWeight +
+                (Math.abs(interaction.dragRotY) > 0.01 ? 0.15 : 0),
+              0,
+              1
+            );
         dg.rotation.y = THREE.MathUtils.damp(
           dg.rotation.y,
-          interaction.dragRotY * dragApplyWeight,
+          interaction.dragRotY * dragApplyWeight + tapPulse * 0.14,
           12,
           delta
         );
@@ -504,7 +661,9 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
     if (def.commerciallyAvailable && def.interaction.selectable) {
       onSelectAsset(symbol as CryptoSymbol);
     }
-    if (def.interaction.draggable && e.nativeEvent.pointerType !== 'touch') {
+    if (e.nativeEvent.pointerType === 'touch') {
+      tapPulseMapRef.current[symbol] = 1;
+    } else if (def.interaction.draggable) {
       onStartDirectDrag(symbol, e.nativeEvent.clientX, e.nativeEvent.clientY);
     }
   };
@@ -513,6 +672,7 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
     <group>
       {ALL_TOKEN_IDS.map((symbol) => {
         const rig = ensureRig(symbol);
+        const isSol = CRYPTO_VISUAL_ASSETS[symbol].representation === 'sol-bars';
         return (
           <group
             key={symbol}
@@ -559,6 +719,27 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
                       hovered={hoveredSymbol === symbol}
                       exchangeDirection={exchangeDirection}
                       isSoftwareGl={isSoftwareGl}
+                      solTopRef={
+                        isSol
+                          ? (el) => {
+                              solBarsRef.current.top = el;
+                            }
+                          : undefined
+                      }
+                      solMidRef={
+                        isSol
+                          ? (el) => {
+                              solBarsRef.current.mid = el;
+                            }
+                          : undefined
+                      }
+                      solBotRef={
+                        isSol
+                          ? (el) => {
+                              solBarsRef.current.bot = el;
+                            }
+                          : undefined
+                      }
                     />
                   </group>
                 </group>

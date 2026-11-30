@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
 import { ProwlXLogo } from '@/src/components/brand/ProwlXLogo';
 import { BUSINESS_CONFIG } from '@/src/config/business';
 import { useExperience } from '@/src/context/ExperienceContext';
@@ -46,17 +47,29 @@ export const Footer: React.FC = () => {
             </p>
             <ul className="mt-3 space-y-1 text-sm text-[#8D899E]">
               <li>
-                <Link to="/exchange" className="inline-flex min-h-[36px] items-center transition-colors hover:text-white">
+                <Link
+                  to="/exchange"
+                  data-cursor="navigation"
+                  className="prowlx-link-underline inline-flex min-h-[36px] items-center transition-colors hover:text-white"
+                >
                   Exchange
                 </Link>
               </li>
               <li>
-                <Link to="/gift-cards" className="inline-flex min-h-[36px] items-center transition-colors hover:text-white">
+                <Link
+                  to="/gift-cards"
+                  data-cursor="navigation"
+                  className="prowlx-link-underline inline-flex min-h-[36px] items-center transition-colors hover:text-white"
+                >
                   Gift Cards
                 </Link>
               </li>
               <li>
-                <Link to="/markets" className="inline-flex min-h-[36px] items-center transition-colors hover:text-white">
+                <Link
+                  to="/markets"
+                  data-cursor="navigation"
+                  className="prowlx-link-underline inline-flex min-h-[36px] items-center transition-colors hover:text-white"
+                >
                   Markets
                 </Link>
               </li>
@@ -69,17 +82,29 @@ export const Footer: React.FC = () => {
             </p>
             <ul className="mt-3 space-y-1 text-sm text-[#8D899E]">
               <li>
-                <Link to="/about" className="inline-flex min-h-[36px] items-center transition-colors hover:text-white">
+                <Link
+                  to="/about"
+                  data-cursor="navigation"
+                  className="prowlx-link-underline inline-flex min-h-[36px] items-center transition-colors hover:text-white"
+                >
                   About
                 </Link>
               </li>
               <li>
-                <Link to="/faq" className="inline-flex min-h-[36px] items-center transition-colors hover:text-white">
+                <Link
+                  to="/faq"
+                  data-cursor="navigation"
+                  className="prowlx-link-underline inline-flex min-h-[36px] items-center transition-colors hover:text-white"
+                >
                   FAQ
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="inline-flex min-h-[36px] items-center transition-colors hover:text-white">
+                <Link
+                  to="/contact"
+                  data-cursor="navigation"
+                  className="prowlx-link-underline inline-flex min-h-[36px] items-center transition-colors hover:text-white"
+                >
                   Contact
                 </Link>
               </li>
@@ -92,12 +117,20 @@ export const Footer: React.FC = () => {
             </p>
             <ul className="mt-3 space-y-1 text-sm text-[#8D899E]">
               <li>
-                <Link to="/terms" className="inline-flex min-h-[36px] items-center transition-colors hover:text-white">
+                <Link
+                  to="/terms"
+                  data-cursor="navigation"
+                  className="prowlx-link-underline inline-flex min-h-[36px] items-center transition-colors hover:text-white"
+                >
                   Terms & Conditions
                 </Link>
               </li>
               <li>
-                <Link to="/privacy" className="inline-flex min-h-[36px] items-center transition-colors hover:text-white">
+                <Link
+                  to="/privacy"
+                  data-cursor="navigation"
+                  className="prowlx-link-underline inline-flex min-h-[36px] items-center transition-colors hover:text-white"
+                >
                   Privacy Policy
                 </Link>
               </li>
@@ -105,9 +138,15 @@ export const Footer: React.FC = () => {
                 <li>
                   <a
                     href={`mailto:${contact.email}`}
-                    className="transition-colors hover:text-white"
+                    data-cursor="external"
+                    data-cursor-label="Email"
+                    className="prowlx-link-underline group inline-flex min-h-[36px] items-center gap-1 transition-colors hover:text-white"
                   >
-                    {contact.email}
+                    <span>{contact.email}</span>
+                    <ArrowUpRight
+                      className="h-3 w-3 opacity-70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                      aria-hidden="true"
+                    />
                   </a>
                 </li>
               )}
@@ -118,9 +157,15 @@ export const Footer: React.FC = () => {
                       href={s.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="transition-colors hover:text-white"
+                      data-cursor="external"
+                      data-cursor-label="Open"
+                      className="prowlx-link-underline group inline-flex min-h-[36px] items-center gap-1 transition-colors hover:text-white"
                     >
-                      {s.label}
+                      <span>{s.label}</span>
+                      <ArrowUpRight
+                        className="h-3 w-3 opacity-70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                        aria-hidden="true"
+                      />
                     </a>
                   </li>
                 ))}

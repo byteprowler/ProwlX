@@ -139,6 +139,56 @@ export function evaluateScrollChoreography(params: {
   for (let i = 0; i < activeSections.length - 1; i++) {
     const curr = activeSections[i];
     const next = activeSections[i + 1];
+
+    // Final transition into footer: footer height is typically shorter than viewport,
+    // so measure footer entry from its top edge entering lower-middle viewport.
+    if (next.id === 'footer') {
+      const enterStart = vh * 0.86;
+      const enterEnd = Math.max(vh * 0.44, vh - next.height * 0.82);
+
+      if (next.top >= enterStart) {
+        return {
+          route: pathname,
+          primaryScene: curr.id,
+          fromScene: curr.id,
+          toScene: curr.id,
+          transitionProgress: 0,
+          scrollDirection,
+          normalizedScroll,
+          scrollY,
+          activeTransitionCount: 0,
+        };
+      }
+
+      if (next.top > enterEnd) {
+        const rawT = (enterStart - next.top) / Math.max(40, enterStart - enterEnd);
+        const t = smoothstep01(rawT);
+        return {
+          route: pathname,
+          primaryScene: t < 0.5 ? curr.id : 'footer',
+          fromScene: curr.id,
+          toScene: 'footer',
+          transitionProgress: t,
+          scrollDirection,
+          normalizedScroll,
+          scrollY,
+          activeTransitionCount: t > 0.001 && t < 0.999 ? 1 : 0,
+        };
+      }
+
+      return {
+        route: pathname,
+        primaryScene: 'footer',
+        fromScene: 'footer',
+        toScene: 'footer',
+        transitionProgress: 0,
+        scrollDirection,
+        normalizedScroll,
+        scrollY,
+        activeTransitionCount: 0,
+      };
+    }
+
     const boundary = (curr.bottom + next.top) * 0.5;
     const bandHalf = Math.max(
       24,

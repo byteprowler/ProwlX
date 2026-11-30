@@ -79,6 +79,7 @@ export const QuotePreviewModal: React.FC<QuotePreviewModalProps> = ({
               </div>
               <button
                 type="button"
+                data-cursor="navigation"
                 onClick={onClose}
                 aria-label="Close quote preview"
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-[#8D899E] transition-colors hover:bg-white/15 hover:text-white"
@@ -111,6 +112,8 @@ export const QuotePreviewModal: React.FC<QuotePreviewModalProps> = ({
             <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
               <button
                 type="button"
+                data-cursor="cta"
+                data-cursor-label={copied ? 'Copied' : 'Copy'}
                 onClick={handleCopy}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white/10 px-5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/20 whitespace-nowrap"
               >
@@ -132,14 +135,20 @@ export const QuotePreviewModal: React.FC<QuotePreviewModalProps> = ({
                   href={dispatch.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#E8E8F0] px-6 py-2 text-xs font-semibold text-[#05040A] transition-colors hover:bg-white whitespace-nowrap"
+                  data-cursor="external"
+                  data-cursor-label="WhatsApp"
+                  className="group inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#E8E8F0] px-6 py-2 text-xs font-semibold text-[#05040A] transition-colors hover:bg-white whitespace-nowrap"
                 >
                   <span>Continue to WhatsApp</span>
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ExternalLink
+                    className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
                 </a>
               ) : (
                 <button
                   type="button"
+                  data-cursor="cta"
                   onClick={onClose}
                   className="inline-flex min-h-[44px] items-center rounded-full bg-[#E8E8F0] px-6 py-2 text-xs font-semibold text-[#05040A] transition-colors hover:bg-white whitespace-nowrap"
                 >

@@ -20,13 +20,33 @@ export function useLenisScroll() {
 
     let rafId = 0;
     const raf = (time: number) => {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
+      if (document.visibilityState !== 'hidden') {
+        lenis.raf(time);
+        rafId = requestAnimationFrame(raf);
+      } else {
+        rafId = 0;
+      }
     };
-    rafId = requestAnimationFrame(raf);
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        rafId = requestAnimationFrame(raf);
+      }
+    };
+
+    if (document.visibilityState !== 'hidden') {
+      rafId = requestAnimationFrame(raf);
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) cancelAnimationFrame(rafId);
       lenis.destroy();
     };
   }, [reducedMotion]);

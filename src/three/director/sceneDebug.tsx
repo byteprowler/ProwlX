@@ -43,14 +43,15 @@ const DevSceneDiagnosticsInner: React.FC = () => {
       aria-label="Development scene director telemetry"
       className="pointer-events-none fixed bottom-3 left-3 z-[60] rounded-xl bg-black/85 px-3 py-2 font-mono text-[10px] leading-relaxed text-[#E8E8F0] ring-1 ring-white/15"
     >
-      <div>route: {snap.route} | mode: {snap.viewportMode}</div>
       <div>
-        scene: {snap.activeScene} (prev: {snap.previousScene}) | {snap.scrollDirection} (
-        {(snap.normalizedScroll * 100).toFixed(0)}%)
+        route: {snap.sourceRoute} → {snap.destinationRoute} ({snap.routeReady ? 'ready' : 'loading'}) | mode: {snap.viewportMode}
       </div>
       <div>
-        blend: {snap.fromScene} → {snap.toScene} ({snap.transitionProgress.toFixed(2)}) [
-        {snap.activeTransitionCount}]
+        scene: {snap.activeScene} (prev: {snap.previousScene}) | {snap.scrollDirection} (
+        {(snap.normalizedScroll * 100).toFixed(0)}%) | fov: {snap.cameraFov}
+      </div>
+      <div>
+        blend: {snap.fromScene} → {snap.toScene} ({snap.transitionProgress.toFixed(2)}) [{snap.activeTransitionCount}] | owner: {snap.transitionOwner} · {snap.transitionIntent} #{snap.transitionId}{snap.interrupted ? ' (interrupted)' : ''}
       </div>
       <div>
         sel: {snap.selectedAsset} / {snap.selectedCardId} | hover:{' '}

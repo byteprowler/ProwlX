@@ -21,10 +21,13 @@ import {
   SceneId,
   ScrollDirection,
 } from '@/src/three/director/types';
+import { MOTION_TOKENS } from '@/src/animation/motionTokens';
 import { useWebGLSupport } from '@/src/hooks/useWebGLSupport';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
 
 const _lookTarget = new THREE.Vector3();
+const _lookMat = new THREE.Matrix4();
+const _targetQuat = new THREE.Quaternion();
 const _targetHighlightColor = new THREE.Color();
 
 /**
@@ -101,7 +104,8 @@ const SceneDirectorController: React.FC<{
   activeTokenPosRef: React.MutableRefObject<THREE.Vector3>;
   lastSelectionAtRef: React.MutableRefObject<number>;
   isSoftwareRenderer: boolean;
-}> = ({ activeTokenPosRef, lastSelectionAtRef, isSoftwareRenderer }) => {
+  reducedMotion: boolean;
+}> = ({ activeTokenPosRef, lastSelectionAtRef, isSoftwareRenderer, reducedMotion }) => {
   const {
     setStage,
     mobileMenuOpen,
@@ -113,6 +117,7 @@ const SceneDirectorController: React.FC<{
     pathnameRef,
     sectionElementsRef,
     choreographyRef,
+    transitionDirectorRef,
     hoveredAssetRef,
     draggedAssetRef,
   } = useExperience();
@@ -120,6 +125,7 @@ const SceneDirectorController: React.FC<{
   const { camera, size } = useThree();
   const lookCurrent = useRef({ x: 0, y: 0 });
   const localLightRef = useRef<THREE.PointLight>(null);
+  const cameraInitializedRef = useRef(false);
 
   const prevScrollYRef = useRef<number>(
     typeof window !== 'undefined' ? window.scrollY : 0
@@ -132,18 +138,28 @@ const SceneDirectorController: React.FC<{
     const delta = Math.min(rawDelta, 0.05);
     const profile = getSceneViewportProfile(size.width, size.height, isSoftwareRenderer);
 
-    // Deterministic bidirectional choreography resolution from current scroll + registered DOM sections
-    const nextChoreo = evaluateScrollChoreography({
+    // Deterministic bidirectional scroll choreography
+    const scrollChoreo = evaluateScrollChoreography({
       pathname: pathnameRef.current,
       sectionElements: sectionElementsRef.current,
       prevScrollY: prevScrollYRef.current,
       prevDirection: prevDirectionRef.current,
     });
 
-    prevScrollYRef.current = nextChoreo.scrollY;
-    if (nextChoreo.scrollDirection !== 'idle') {
-      prevDirectionRef.current = nextChoreo.scrollDirection;
+    prevScrollYRef.current = scrollChoreo.scrollY;
+    if (scrollChoreo.scrollDirection !== 'idle') {
+      prevDirectionRef.current = scrollChoreo.scrollDirection;
     }
+
+    // Arbitrate cleanly between active cross-route TransitionDirector handoff and scroll choreography
+    const evaluated = transitionDirectorRef.current.evaluate({
+      nowMs: performance.now(),
+      scrollChoreo,
+      isCompact: profile.isCompact,
+      reducedMotion,
+    });
+    const nextChoreo = evaluated.choreography;
+
     choreographyRef.current = nextChoreo;
     scrollProgressRef.current = nextChoreo.normalizedScroll;
 
@@ -172,41 +188,86 @@ const SceneDirectorController: React.FC<{
         )
       : camA;
 
-    const camLambda = isBlending ? 11.5 : 6.5;
-    camera.position.x = THREE.MathUtils.damp(
-      camera.position.x,
-      camTarget.x,
-      camLambda,
-      delta
-    );
-    camera.position.y = THREE.MathUtils.damp(
-      camera.position.y,
-      camTarget.y,
-      camLambda,
-      delta
-    );
-    camera.position.z = THREE.MathUtils.damp(
-      camera.position.z,
-      camTarget.z,
-      camLambda,
-      delta
-    );
+    const routeFovPulse =
+      evaluated.owner === 'route' && isBlending && !reducedMotion
+        ? Math.sin(nextChoreo.transitionProgress * Math.PI) *
+          MOTION_TOKENS.limits.transitionFovPulseMax *
+          (profile.isCompact ? 0.5 : 1)
+        : 0;
+    const targetFov = profile.fov + camTarget.fovDelta + routeFovPulse;
+    const persp = camera as THREE.PerspectiveCamera;
 
-    lookCurrent.current.x = THREE.MathUtils.damp(
-      lookCurrent.current.x,
-      camTarget.lx,
-      camLambda,
-      delta
-    );
-    lookCurrent.current.y = THREE.MathUtils.damp(
-      lookCurrent.current.y,
-      camTarget.ly,
-      camLambda,
-      delta
-    );
+    // On initial mount (including direct URL deep-links), lock frame-0 camera pose without fly-in from Hero
+    if (!cameraInitializedRef.current) {
+      cameraInitializedRef.current = true;
+      camera.position.set(camTarget.x, camTarget.y, camTarget.z);
+      lookCurrent.current = { x: camTarget.lx, y: camTarget.ly };
+      _lookTarget.set(camTarget.lx, camTarget.ly, 0);
+      camera.lookAt(_lookTarget);
+      if (persp.isPerspectiveCamera) {
+        persp.fov = targetFov;
+        persp.updateProjectionMatrix();
+      }
+      lastEmittedSceneRef.current = nextChoreo.primaryScene;
+      previousSceneRef.current = nextChoreo.primaryScene;
+    } else {
+      const camLambda =
+        evaluated.owner === 'route'
+          ? MOTION_TOKENS.damping.cameraRoute
+          : isBlending
+            ? MOTION_TOKENS.damping.cameraScroll
+            : 6.5;
 
-    _lookTarget.set(lookCurrent.current.x, lookCurrent.current.y, 0);
-    camera.lookAt(_lookTarget);
+      camera.position.x = THREE.MathUtils.damp(
+        camera.position.x,
+        camTarget.x,
+        camLambda,
+        delta
+      );
+      camera.position.y = THREE.MathUtils.damp(
+        camera.position.y,
+        camTarget.y,
+        camLambda,
+        delta
+      );
+      camera.position.z = THREE.MathUtils.damp(
+        camera.position.z,
+        camTarget.z,
+        camLambda,
+        delta
+      );
+
+      lookCurrent.current.x = THREE.MathUtils.damp(
+        lookCurrent.current.x,
+        camTarget.lx,
+        camLambda,
+        delta
+      );
+      lookCurrent.current.y = THREE.MathUtils.damp(
+        lookCurrent.current.y,
+        camTarget.ly,
+        camLambda,
+        delta
+      );
+
+      _lookTarget.set(lookCurrent.current.x, lookCurrent.current.y, 0);
+      _lookMat.lookAt(camera.position, _lookTarget, camera.up);
+      _targetQuat.setFromRotationMatrix(_lookMat);
+      camera.quaternion.slerp(
+        _targetQuat,
+        1 - Math.exp(-camLambda * 1.15 * delta)
+      );
+
+      if (persp.isPerspectiveCamera && Math.abs(persp.fov - targetFov) > 0.015) {
+        persp.fov = THREE.MathUtils.damp(
+          persp.fov,
+          targetFov,
+          MOTION_TOKENS.damping.fov,
+          delta
+        );
+        persp.updateProjectionMatrix();
+      }
+    }
 
     // Smooth focal highlight pointLight tracking blended lighting + showroom focus
     if (localLightRef.current) {
@@ -308,6 +369,8 @@ const SceneDirectorController: React.FC<{
 
     publishDevSceneTelemetry({
       route: nextChoreo.route,
+      sourceRoute: evaluated.sourceRoute,
+      destinationRoute: evaluated.destinationRoute,
       activeScene: nextChoreo.primaryScene,
       previousScene: previousSceneRef.current,
       fromScene: nextChoreo.fromScene,
@@ -315,6 +378,12 @@ const SceneDirectorController: React.FC<{
       scrollDirection: nextChoreo.scrollDirection,
       normalizedScroll: nextChoreo.normalizedScroll,
       transitionProgress: nextChoreo.transitionProgress,
+      transitionIntent: evaluated.intent,
+      transitionOwner: evaluated.owner,
+      transitionId: evaluated.transitionId,
+      interrupted: evaluated.interrupted,
+      routeReady: evaluated.routeReady,
+      cameraFov: persp.isPerspectiveCamera ? Number(persp.fov.toFixed(2)) : profile.fov,
       selectedAsset,
       selectedCardId,
       hoveredAsset: hoveredAssetRef.current,
@@ -456,12 +525,14 @@ export const UniverseCanvas: React.FC = () => {
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
     window.addEventListener('blur', endDrag);
+    window.addEventListener('scroll', endDrag, { passive: true, capture: true });
 
     return () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('pointercancel', endDrag);
       window.removeEventListener('blur', endDrag);
+      window.removeEventListener('scroll', endDrag, true);
     };
   }, [pointerRef, applyAssetDragDelta, endAssetDrag]);
 
@@ -542,6 +613,7 @@ export const UniverseCanvas: React.FC = () => {
           activeTokenPosRef={activeTokenPosRef}
           lastSelectionAtRef={lastSelectionAtRef}
           isSoftwareRenderer={isSoftwareRenderer}
+          reducedMotion={reducedMotion}
         />
 
         {/* Balanced neutral-cool + violet nocturnal studio 3-point lighting */}

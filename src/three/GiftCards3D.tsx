@@ -16,6 +16,7 @@ import {
 } from '@/src/three/proceduralTextures';
 import { getSceneViewportProfile } from '@/src/three/responsiveScene';
 import {
+  applyRouteTransitionArc,
   blendTransformPoses,
   getAssetPhase,
   resolveCardScenePose,
@@ -146,7 +147,13 @@ const SinglePhysicalCard: React.FC<{
 
   const { material, geometry } = visualDef;
   const faceOffset = geometry.depth * 0.5 + geometry.bevelThickness + 0.002;
-  const envBoost = material.envMapIntensity + (hovered ? 0.35 : 0);
+  const hoverSpecDelta =
+    material.surfaceFinish === 'high-gloss' || material.surfaceFinish === 'gloss-pearl'
+      ? 0.55
+      : material.surfaceFinish === 'pearl-satin'
+        ? 0.42
+        : 0.26;
+  const envBoost = material.envMapIntensity + (hovered ? hoverSpecDelta : 0);
 
   return (
     <group>
@@ -154,8 +161,8 @@ const SinglePhysicalCard: React.FC<{
         <meshPhysicalMaterial
           color={material.rimColor}
           metalness={0.5}
-          roughness={0.28}
-          clearcoat={0.65}
+          roughness={hovered ? 0.22 : 0.28}
+          clearcoat={0.68}
           envMapIntensity={envBoost}
         />
       </mesh>
@@ -164,9 +171,13 @@ const SinglePhysicalCard: React.FC<{
         <meshPhysicalMaterial
           map={frontTex}
           metalness={material.metalness}
-          roughness={material.roughness}
+          roughness={hovered ? Math.max(0.06, material.roughness * 0.82) : material.roughness}
           clearcoat={material.clearcoat}
-          clearcoatRoughness={material.clearcoatRoughness}
+          clearcoatRoughness={
+            hovered
+              ? Math.max(0.04, material.clearcoatRoughness * 0.7)
+              : material.clearcoatRoughness
+          }
           envMapIntensity={envBoost}
         />
       </mesh>
@@ -179,9 +190,9 @@ const SinglePhysicalCard: React.FC<{
         <meshPhysicalMaterial
           map={backTex}
           metalness={0.08}
-          roughness={0.42}
-          clearcoat={0.35}
-          envMapIntensity={hovered ? 1.15 : 0.85}
+          roughness={hovered ? 0.36 : 0.42}
+          clearcoat={0.38}
+          envMapIntensity={hovered ? 1.22 : 0.92}
         />
       </mesh>
     </group>
@@ -210,6 +221,8 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
   const cards = BUSINESS_CONFIG.giftCards;
   // Keyed strictly by stable GiftCardAssetId, never array index
   const rigMapRef = useRef<Record<string, CardRigRefs>>({});
+  const rigInitializedRef = useRef<Record<string, boolean>>({});
+  const tapPulseMapRef = useRef<Record<string, number>>({});
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const defaultGeom = GIFT_CARD_VISUAL_ASSETS.apple.geometry;
@@ -241,9 +254,13 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
   }, [slabGeo, faceGeo]);
 
   useEffect(() => {
-    document.body.style.cursor = hoveredId ? 'grab' : 'auto';
+    if (document.documentElement.classList.contains('prowlx-cursor-ready')) {
+      document.body.style.cursor = '';
+      return;
+    }
+    document.body.style.cursor = hoveredId ? 'grab' : '';
     return () => {
-      document.body.style.cursor = 'auto';
+      document.body.style.cursor = '';
     };
   }, [hoveredId]);
 
@@ -291,7 +308,13 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         { ...sharedEval, scene: choreo.fromScene },
         camera
       );
-      const targetPose = isBlending
+      const visualDef =
+        GIFT_CARD_VISUAL_ASSETS[card.id] ?? GIFT_CARD_VISUAL_ASSETS.apple;
+      const phase = getAssetPhase(card.id);
+      const interaction = getAssetInteractionState('card', card.id);
+      const isSelected = card.id === selectedCardId;
+
+      const rawTargetPose = isBlending
         ? blendTransformPoses(
             poseA,
             resolveCardScenePose(
@@ -302,12 +325,16 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
             choreo.transitionProgress
           )
         : poseA;
+      const targetPose =
+        isBlending && choreo.transitionOwner === 'route'
+          ? applyRouteTransitionArc(
+              rawTargetPose,
+              choreo.transitionProgress,
+              isSelected,
+              profile.isCompact
+            )
+          : rawTargetPose;
 
-      const visualDef =
-        GIFT_CARD_VISUAL_ASSETS[card.id] ?? GIFT_CARD_VISUAL_ASSETS.apple;
-      const phase = getAssetPhase(card.id);
-      const interaction = getAssetInteractionState('card', card.id);
-      const isSelected = card.id === selectedCardId;
       const isHovered =
         hoveredAssetRef.current?.kind === 'card' &&
         hoveredAssetRef.current.id === card.id;
@@ -319,9 +346,17 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
       interaction.hoverAmount = THREE.MathUtils.damp(
         interaction.hoverAmount,
         hoverTarget,
-        10,
+        10.5,
         delta
       );
+
+      const tapPulse = THREE.MathUtils.damp(
+        tapPulseMapRef.current[card.id] ?? 0,
+        0,
+        7.5,
+        delta
+      );
+      tapPulseMapRef.current[card.id] = tapPulse > 0.002 ? tapPulse : 0;
 
       // Angular inertia decay & scene-owned settle when not dragging
       if (!interaction.isDragging) {
@@ -356,18 +391,31 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         }
       }
 
-      // Layer 1: Scene-controlled base transformation
-      const sceneLambda = isBlending ? 12.5 : 8.0;
+      // Layer 1: Scene-controlled base transformation (snap frame-0 deep-link, then smoothly damp)
       const sg = rig.sceneGroup;
-      sg.position.x = THREE.MathUtils.damp(sg.position.x, targetPose.x, sceneLambda, delta);
-      sg.position.y = THREE.MathUtils.damp(sg.position.y, targetPose.y, sceneLambda, delta);
-      sg.position.z = THREE.MathUtils.damp(sg.position.z, targetPose.z, sceneLambda, delta);
-      sg.rotation.x = THREE.MathUtils.damp(sg.rotation.x, targetPose.rx, sceneLambda, delta);
-      sg.rotation.y = THREE.MathUtils.damp(sg.rotation.y, targetPose.ry, sceneLambda, delta);
-      sg.rotation.z = THREE.MathUtils.damp(sg.rotation.z, targetPose.rz, sceneLambda, delta);
-      const nextScale = THREE.MathUtils.damp(sg.scale.x, targetPose.scale, sceneLambda, delta);
-      sg.scale.setScalar(nextScale);
-      sg.visible = targetPose.visible || nextScale > 0.075;
+      if (!rigInitializedRef.current[card.id]) {
+        rigInitializedRef.current[card.id] = true;
+        sg.position.set(targetPose.x, targetPose.y, targetPose.z);
+        sg.rotation.set(targetPose.rx, targetPose.ry, targetPose.rz);
+        sg.scale.setScalar(targetPose.scale);
+        sg.visible = targetPose.visible;
+      } else {
+        const sceneLambda =
+          choreo.transitionOwner === 'route' && isBlending
+            ? 10.2
+            : isBlending
+              ? 12.5
+              : 8.0;
+        sg.position.x = THREE.MathUtils.damp(sg.position.x, targetPose.x, sceneLambda, delta);
+        sg.position.y = THREE.MathUtils.damp(sg.position.y, targetPose.y, sceneLambda, delta);
+        sg.position.z = THREE.MathUtils.damp(sg.position.z, targetPose.z, sceneLambda, delta);
+        sg.rotation.x = THREE.MathUtils.damp(sg.rotation.x, targetPose.rx, sceneLambda, delta);
+        sg.rotation.y = THREE.MathUtils.damp(sg.rotation.y, targetPose.ry, sceneLambda, delta);
+        sg.rotation.z = THREE.MathUtils.damp(sg.rotation.z, targetPose.rz, sceneLambda, delta);
+        const nextScale = THREE.MathUtils.damp(sg.scale.x, targetPose.scale, sceneLambda, delta);
+        sg.scale.setScalar(nextScale);
+        sg.visible = targetPose.visible || nextScale > 0.075;
+      }
 
       // Layer 2: Ambient organic float/sway
       if (rig.ambientGroup) {
@@ -391,23 +439,34 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         selG.scale.setScalar(s);
       }
 
-      // Layer 4: Perspective-based Hover tilt & subtle depth pull
+      // Layer 4: Perspective-based Hover tilt, subtle elevation & depth pull + mobile tap pulse
       if (rig.hoverGroup) {
         const hg = rig.hoverGroup;
         const h = interaction.hoverAmount;
-        const hScale = THREE.MathUtils.damp(hg.scale.x, 1 + 0.075 * h, 10, delta);
+        const hScale = THREE.MathUtils.damp(
+          hg.scale.x,
+          1 + 0.075 * h + 0.045 * tapPulse,
+          10.5,
+          delta
+        );
         hg.scale.setScalar(hScale);
-        hg.position.z = THREE.MathUtils.damp(hg.position.z, 0.22 * h, 10, delta);
+        hg.position.y = THREE.MathUtils.damp(hg.position.y, 0.07 * h, 10.5, delta);
+        hg.position.z = THREE.MathUtils.damp(
+          hg.position.z,
+          0.22 * h + 0.16 * tapPulse,
+          10.5,
+          delta
+        );
         hg.rotation.y = THREE.MathUtils.damp(
           hg.rotation.y,
           pointerRef.current.x * 0.28 * h,
-          10,
+          10.5,
           delta
         );
         hg.rotation.x = THREE.MathUtils.damp(
           hg.rotation.x,
           -pointerRef.current.y * 0.18 * h,
-          10,
+          10.5,
           delta
         );
       }
@@ -425,7 +484,7 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
             );
         dg.rotation.y = THREE.MathUtils.damp(
           dg.rotation.y,
-          interaction.dragRotY * dragApplyWeight,
+          interaction.dragRotY * dragApplyWeight + tapPulse * 0.12,
           12,
           delta
         );
@@ -442,7 +501,9 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
   const handleCardPointerDown = (e: ThreeEvent<PointerEvent>, id: GiftCardAssetId) => {
     e.stopPropagation();
     onSelectCard(id);
-    if (e.nativeEvent.pointerType !== 'touch') {
+    if (e.nativeEvent.pointerType === 'touch') {
+      tapPulseMapRef.current[id] = 1;
+    } else {
       onStartDirectDrag(id, e.nativeEvent.clientX, e.nativeEvent.clientY);
     }
   };

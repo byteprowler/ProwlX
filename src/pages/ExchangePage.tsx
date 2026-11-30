@@ -117,18 +117,20 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
             <div className="pointer-events-auto mt-6 flex flex-wrap items-center gap-1 self-start rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0] sm:mt-8">
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => cycleAsset(-1)}
                 aria-label="Previous token"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => nudgeTokenRotation(-0.65)}
                 aria-label="Rotate token left"
                 title="Rotate left"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -137,27 +139,30 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
               </span>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => nudgeTokenRotation(0.65)}
                 aria-label="Rotate token right"
                 title="Rotate right"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => cycleAsset(1)}
                 aria-label="Next token"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => resetTokenOrientation()}
                 aria-label="Reset token orientation"
                 title="Reset orientation"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -197,10 +202,14 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
             </p>
             <Link
               to="/markets"
-              className="mt-3 inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#C084FC] hover:text-white"
+              data-cursor="navigation"
+              className="prowlx-link-underline group mt-3 inline-flex min-h-[36px] w-fit items-center gap-1.5 text-xs font-semibold text-[#C084FC] transition-colors hover:text-white"
             >
               <span>Explore Live Global Reference Board</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowRight
+                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
             </Link>
           </div>
         </div>

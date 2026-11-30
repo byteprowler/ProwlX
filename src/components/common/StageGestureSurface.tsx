@@ -59,8 +59,12 @@ export const StageGestureSurface: React.FC<StageGestureSurfaceProps> = ({
     captured: false,
   });
 
+  const surfaceRef = useRef<HTMLDivElement>(null);
+
   const releaseCapture = (el: HTMLElement | null, pointerId: number | null) => {
     const g = gestureRef.current;
+    const wasDragging = g.axis === 'drag' && Boolean(g.targetId);
+    const targetId = g.targetId;
     if (pointerId !== null && g.captured && el) {
       try {
         if (el.hasPointerCapture(pointerId)) {
@@ -70,29 +74,61 @@ export const StageGestureSurface: React.FC<StageGestureSurfaceProps> = ({
         // Ignore if capture was already released by browser
       }
     }
-    if (g.axis === 'drag' && g.targetId) {
-      endAssetDrag(target, g.targetId);
-    }
     g.active = false;
+    g.axis = 'scroll';
     g.pointerId = null;
     g.captured = false;
+    if (wasDragging) {
+      endAssetDrag(target, targetId);
+    }
   };
 
-  // Cancel any active drag gracefully if page scrolling interrupts
+  // Cancel any active drag gracefully if page scrolling, window blur, or global pointer release interrupts
   useEffect(() => {
     const onScrollInterrupt = () => {
       if (gestureRef.current.active) {
-        gestureRef.current.axis = 'scroll';
-        releaseCapture(null, gestureRef.current.pointerId);
+        releaseCapture(surfaceRef.current, gestureRef.current.pointerId);
       }
     };
-    window.addEventListener('scroll', onScrollInterrupt, { passive: true });
-    return () => window.removeEventListener('scroll', onScrollInterrupt);
+    const onGlobalPointerEnd = (e: PointerEvent) => {
+      if (
+        gestureRef.current.active &&
+        (gestureRef.current.pointerId === null ||
+          gestureRef.current.pointerId === e.pointerId)
+      ) {
+        releaseCapture(surfaceRef.current, gestureRef.current.pointerId);
+      }
+    };
+    const onWindowBlur = () => {
+      if (gestureRef.current.active) {
+        releaseCapture(surfaceRef.current, gestureRef.current.pointerId);
+      }
+    };
+
+    window.addEventListener('scroll', onScrollInterrupt, {
+      passive: true,
+      capture: true,
+    });
+    window.addEventListener('pointerup', onGlobalPointerEnd, { passive: true });
+    window.addEventListener('pointercancel', onGlobalPointerEnd, { passive: true });
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      window.removeEventListener('scroll', onScrollInterrupt, true);
+      window.removeEventListener('pointerup', onGlobalPointerEnd);
+      window.removeEventListener('pointercancel', onGlobalPointerEnd);
+      window.removeEventListener('blur', onWindowBlur);
+      if (gestureRef.current.active) {
+        releaseCapture(surfaceRef.current, gestureRef.current.pointerId);
+      }
+    };
   });
 
   return (
     <div
+      ref={surfaceRef}
       aria-label={ariaLabel}
+      data-cursor="drag-ready"
+      data-cursor-label="Drag"
       className={`pointer-events-auto select-none touch-pan-y ${className}`}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest('button, a, input, select')) {

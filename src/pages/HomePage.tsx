@@ -22,7 +22,7 @@ import {
 } from '@/src/config/business';
 import { formatCurrencyValue } from '@/src/services/marketData';
 import { MarketTicker } from '@/src/components/market/MarketTicker';
-import { MagneticButton } from '@/src/components/common/MagneticButton';
+import { MagneticButton, MagneticLink } from '@/src/components/common/MagneticButton';
 import { StageGestureSurface } from '@/src/components/common/StageGestureSurface';
 import { ExchangeTerminal } from '@/src/features/exchange/ExchangeTerminal';
 import { GiftCardConfigPanel } from '@/src/features/giftcards/GiftCardConfigPanel';
@@ -273,6 +273,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               <MagneticButton
                 type="button"
                 strength={0.18}
+                cursorMode="cta"
+                cursorLabel="Explore"
                 onMouseEnter={() => {
                   heroActionFocusRef.current = 'crypto';
                 }}
@@ -302,8 +304,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                 />
               </MagneticButton>
 
-              <Link
+              <MagneticLink
                 to="/gift-cards"
+                strength={0.16}
+                cursorMode="cta"
+                cursorLabel="Showroom"
                 onMouseEnter={() => {
                   heroActionFocusRef.current = 'giftcards';
                 }}
@@ -323,14 +328,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 onClick={() => {
                   heroActionFocusRef.current = null;
                 }}
-                className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#0B0A10]/90 px-5 py-3 text-sm font-medium text-white shadow-[0_12px_32px_rgba(0,0,0,0.45)] transition-all duration-200 hover:scale-[1.02] hover:bg-[#161322] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05040A] whitespace-nowrap shrink-0 sm:px-6"
+                className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#0B0A10]/90 px-5 py-3 text-sm font-medium text-white shadow-[0_12px_32px_rgba(0,0,0,0.45)] ring-1 ring-white/10 transition-all duration-200 hover:scale-[1.02] hover:bg-[#161322] hover:ring-[#D4AF37]/40 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05040A] whitespace-nowrap shrink-0 sm:px-6"
               >
                 <span>Gift Card Showroom</span>
                 <ArrowUpRight
                   className="h-4 w-4 text-[#D4AF37] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
                   aria-hidden="true"
                 />
-              </Link>
+              </MagneticLink>
             </motion.div>
           </div>
 
@@ -367,18 +372,20 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="pointer-events-auto inline-flex w-fit flex-wrap items-center gap-1 rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0]">
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => cycleToken(-1)}
                 aria-label="Previous token"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => nudgeTokenRotation(-0.65)}
                 aria-label="Rotate token left"
                 title="Rotate left"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -387,27 +394,30 @@ export const HomePage: React.FC<HomePageProps> = ({
               </span>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => nudgeTokenRotation(0.65)}
                 aria-label="Rotate token right"
                 title="Rotate right"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => cycleToken(1)}
                 aria-label="Next token"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => resetTokenOrientation()}
                 aria-label="Reset token orientation"
                 title="Reset orientation"
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -492,20 +502,27 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <button
+              <MagneticButton
                 type="button"
+                cursorMode="cta"
+                cursorLabel={`Sell ${selectedAsset}`}
                 onClick={() => {
                   setExchangeDirection('sell');
                   scrollToSection(exchangeRef);
                 }}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#7C3AED] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]"
+                className="group inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#7C3AED] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]"
               >
                 <span>Sell {selectedAsset}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </MagneticButton>
 
-              <button
+              <MagneticButton
                 type="button"
+                cursorMode="cta"
+                cursorLabel={`Buy ${selectedAsset}`}
                 onClick={() => {
                   setExchangeDirection('buy');
                   scrollToSection(exchangeRef);
@@ -513,7 +530,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#0B0A10]/85 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-white/15"
               >
                 <span>Buy {selectedAsset}</span>
-              </button>
+              </MagneticButton>
             </div>
           </div>
         </div>
@@ -661,19 +678,26 @@ export const HomePage: React.FC<HomePageProps> = ({
             Ready to exchange crypto or acquire a digital gift card?
           </h2>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link
+            <MagneticLink
               to="/exchange"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#E8E8F0] px-7 py-3 text-sm font-semibold text-[#05040A] transition-transform hover:scale-[1.03] hover:bg-white"
+              cursorMode="cta"
+              cursorLabel="Exchange"
+              className="group inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#E8E8F0] px-7 py-3 text-sm font-semibold text-[#05040A] transition-all duration-200 hover:scale-[1.03] hover:bg-white"
             >
               <span>Open Crypto Terminal</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
+              <ArrowRight
+                className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </MagneticLink>
+            <MagneticLink
               to="/contact"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#0B0A10]/85 px-7 py-3 text-sm font-medium text-white transition-colors hover:bg-white/15"
+              cursorMode="navigation"
+              cursorLabel="Enquire"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#0B0A10]/85 px-7 py-3 text-sm font-medium text-white ring-1 ring-white/10 transition-colors hover:bg-white/15"
             >
               <span>Direct Enquiry</span>
-            </Link>
+            </MagneticLink>
           </div>
         </div>
       </section>

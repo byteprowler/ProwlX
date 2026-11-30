@@ -4,9 +4,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ProwlXLogo } from '@/src/components/brand/ProwlXLogo';
+import { MagneticButton } from '@/src/components/common/MagneticButton';
 import { MOTION_TOKENS } from '@/src/animation/motionTokens';
 import { useExperience } from '@/src/context/ExperienceContext';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
+import { preloadRouteForPath } from '@/src/App';
 
 const NAV_ITEMS = [
   { label: 'Universe', path: '/' },
@@ -145,6 +147,8 @@ export const FloatingNav: React.FC = () => {
                 <div className="flex items-center justify-between gap-4">
                   <Link
                     to="/"
+                    data-cursor="navigation"
+                    data-cursor-label="Home"
                     onClick={() => handleNavSelection('/')}
                     className="inline-flex min-h-[44px] items-center rounded-full px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC]"
                     aria-label="ProwlX Home"
@@ -154,6 +158,7 @@ export const FloatingNav: React.FC = () => {
 
                   <button
                     type="button"
+                    data-cursor="navigation"
                     onClick={() => setMobileMenuOpen(false)}
                     aria-label="Close navigation"
                     className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-[#E8E8F0] transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC]"
@@ -181,6 +186,9 @@ export const FloatingNav: React.FC = () => {
                       >
                         <Link
                           to={item.path}
+                          data-cursor="navigation"
+                          onPointerEnter={() => preloadRouteForPath(item.path)}
+                          onFocus={() => preloadRouteForPath(item.path)}
                           onClick={() => handleNavSelection(item.path)}
                           aria-current={active ? 'page' : undefined}
                           className={`flex min-h-[48px] items-center justify-between rounded-2xl px-4 py-2 font-display text-2xl font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC] sm:text-3xl ${
@@ -206,6 +214,7 @@ export const FloatingNav: React.FC = () => {
                 <div className="space-y-3 border-t border-white/10 pt-5">
                   <button
                     type="button"
+                    data-cursor="cta"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       navigate(primaryActionPath);
@@ -219,6 +228,7 @@ export const FloatingNav: React.FC = () => {
                   {primaryActionPath !== '/exchange' && (
                     <button
                       type="button"
+                      data-cursor="cta"
                       onClick={() => {
                         setMobileMenuOpen(false);
                         navigate('/exchange');
@@ -249,6 +259,8 @@ export const FloatingNav: React.FC = () => {
           <Link
             ref={brandRef}
             to="/"
+            data-cursor="navigation"
+            data-cursor-label="Home"
             onClick={() => handleNavSelection('/')}
             className={`pointer-events-auto relative inline-flex items-center whitespace-nowrap shrink-0 rounded-full px-3.5 py-2 -mx-3.5 -my-2 ring-1 transition-[background-color,box-shadow,border-color,backdrop-filter,opacity] duration-300 ease-out hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC] ${
               scrolled
@@ -272,11 +284,17 @@ export const FloatingNav: React.FC = () => {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`relative py-1 text-xs font-medium tracking-wide transition-colors whitespace-nowrap shrink-0 ${
+                  data-cursor="navigation"
+                  onPointerEnter={() => preloadRouteForPath(item.path)}
+                  onFocus={() => preloadRouteForPath(item.path)}
+                  onClick={() => handleNavSelection(item.path)}
+                  className={`group relative py-1 text-xs font-medium tracking-wide transition-colors whitespace-nowrap shrink-0 ${
                     active ? 'text-white' : 'text-[#A09CB0] hover:text-white'
                   }`}
                 >
-                  {item.label}
+                  <span className="inline-block transition-transform duration-150 group-hover:-translate-y-[1px]">
+                    {item.label}
+                  </span>
                   {active && (
                     <motion.span
                       layoutId="nav-kinetic-indicator"
@@ -294,17 +312,26 @@ export const FloatingNav: React.FC = () => {
 
           {/* Context Action & Mobile Trigger */}
           <div className="pointer-events-auto flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <button
+            <MagneticButton
               type="button"
+              strength={0.14}
+              maxDisplacement={4}
+              cursorMode="cta"
+              cursorLabel={stage === 'giftcards' ? 'Showroom' : 'Trade'}
+              onMouseEnter={() => preloadRouteForPath(primaryActionPath)}
+              onFocus={() => preloadRouteForPath(primaryActionPath)}
               onClick={() => {
                 setMobileMenuOpen(false);
                 navigate(primaryActionPath);
               }}
-              className="hidden sm:inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#E8E8F0] px-5 py-2.5 text-xs font-semibold text-[#05040A] transition-transform duration-200 hover:scale-[1.03] hover:bg-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC]"
+              className="group hidden sm:inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#E8E8F0] px-5 py-2.5 text-xs font-semibold text-[#05040A] transition-all duration-200 hover:scale-[1.03] hover:bg-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC]"
             >
               <span>{primaryActionLabel}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+              <ArrowUpRight
+                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
+            </MagneticButton>
 
             <button
               ref={menuTriggerRef}

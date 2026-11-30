@@ -38,6 +38,8 @@ export const MarketTicker: React.FC<MarketTickerProps> = ({
         </div>
         <button
           type="button"
+          data-cursor="cta"
+          data-cursor-label="Retry"
           onClick={onRefresh}
           className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20 whitespace-nowrap shrink-0"
         >
@@ -57,6 +59,8 @@ export const MarketTicker: React.FC<MarketTickerProps> = ({
       <button
         key={`${asset.symbol}${keySuffix}`}
         type="button"
+        data-cursor="token-inspect"
+        data-cursor-label={`Inspect ${asset.symbol}`}
         onClick={() => onSelectAsset?.(asset.symbol)}
         className="group inline-flex min-h-[32px] items-baseline gap-2 text-xs transition-colors whitespace-nowrap shrink-0"
       >

@@ -143,3 +143,62 @@
     animation: none;
   }
 }
+
+/* Custom ContextCursor native-cursor coordination (enabled only when cursor initializes on fine-pointer desktop) */
+html.prowlx-cursor-ready,
+html.prowlx-cursor-ready body,
+html.prowlx-cursor-ready a,
+html.prowlx-cursor-ready button,
+html.prowlx-cursor-ready [role="button"] {
+  cursor: none;
+}
+
+html.prowlx-cursor-ready input,
+html.prowlx-cursor-ready textarea,
+html.prowlx-cursor-ready [contenteditable="true"],
+html.prowlx-cursor-ready [data-cursor="native-form"],
+html.prowlx-cursor-ready [data-cursor="native-form"] * {
+  cursor: text !important;
+}
+
+html.prowlx-cursor-ready select,
+html.prowlx-cursor-ready input[type="checkbox"],
+html.prowlx-cursor-ready input[type="radio"] {
+  cursor: pointer !important;
+}
+
+html.prowlx-cursor-ready :disabled,
+html.prowlx-cursor-ready [aria-disabled="true"],
+html.prowlx-cursor-ready [data-cursor="disabled"] {
+  cursor: not-allowed !important;
+}
+
+/* Differentiated directional underline treatment for text and footer links */
+.prowlx-link-underline {
+  position: relative;
+}
+
+.prowlx-link-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  height: 1px;
+  background: linear-gradient(90deg, #A855F7, #D4AF37);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.prowlx-link-underline:hover::after,
+.prowlx-link-underline:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prowlx-link-underline::after {
+    transition: none;
+  }
+}

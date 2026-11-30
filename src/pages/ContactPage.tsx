@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
+  ShieldCheck,
+} from 'lucide-react';
 import { BUSINESS_CONFIG } from '@/src/config/business';
 import { useExperience } from '@/src/context/ExperienceContext';
 import {
@@ -22,11 +29,13 @@ export const ContactPage: React.FC = () => {
   const { setStage } = useExperience();
   const [name, setName] = useState('');
   const [topic, setTopic] = useState(TOPICS[0]);
+  const [topicFocused, setTopicFocused] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [modalDispatch, setModalDispatch] = useState<WhatsAppDispatchResult | null>(
     null
   );
+  const messageValid = message.trim().length >= 6 && !error;
 
   useEffect(() => {
     setStage('contact');
@@ -77,9 +86,15 @@ export const ContactPage: React.FC = () => {
                   <p className="text-xs text-[#8D899E]">Email</p>
                   <a
                     href={`mailto:${contact.email}`}
-                    className="mt-1 block text-[#C084FC] hover:underline"
+                    data-cursor="external"
+                    data-cursor-label="Email"
+                    className="prowlx-link-underline group mt-1 inline-flex items-center gap-1.5 pb-1.5 text-[#C084FC] transition-colors hover:text-white"
                   >
-                    {contact.email}
+                    <span>{contact.email}</span>
+                    <ArrowUpRight
+                      className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      aria-hidden="true"
+                    />
                   </a>
                 </div>
               )}
@@ -101,9 +116,15 @@ export const ContactPage: React.FC = () => {
                           href={s.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[#C084FC] hover:underline"
+                          data-cursor="external"
+                          data-cursor-label="Open"
+                          className="prowlx-link-underline group inline-flex items-center gap-1.5 pb-1.5 text-[#C084FC] transition-colors hover:text-white"
                         >
-                          {s.label}
+                          <span>{s.label}</span>
+                          <ArrowUpRight
+                            className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                            aria-hidden="true"
+                          />
                         </a>
                       </li>
                     ))}
@@ -146,7 +167,7 @@ export const ContactPage: React.FC = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Tunde A."
-                    className="mt-2 min-h-[46px] w-full rounded-xl bg-[#05040A]/90 px-4 py-2.5 text-sm text-white placeholder:text-[#777484]/70 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
+                    className="mt-2 min-h-[46px] w-full rounded-xl bg-[#05040A]/90 px-4 py-2.5 text-sm text-white ring-1 ring-white/5 placeholder:text-[#777484]/70 transition-all hover:ring-white/15 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
                   />
                 </div>
 
@@ -154,50 +175,94 @@ export const ContactPage: React.FC = () => {
                   <label htmlFor="contact-topic" className="block text-xs text-[#8D899E]">
                     Topic
                   </label>
-                  <select
-                    id="contact-topic"
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    className="mt-2 min-h-[46px] w-full rounded-xl bg-[#05040A]/90 px-4 py-2.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
-                  >
-                    {TOPICS.map((t) => (
-                      <option key={t} value={t} className="bg-[#0B0A10]">
-                        {t}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative mt-2">
+                    <select
+                      id="contact-topic"
+                      value={topic}
+                      onFocus={() => setTopicFocused(true)}
+                      onBlur={() => setTopicFocused(false)}
+                      onChange={(e) => {
+                        setTopic(e.target.value);
+                        setTopicFocused(false);
+                      }}
+                      className="min-h-[46px] w-full appearance-none rounded-xl bg-[#05040A]/90 px-4 py-2.5 pr-10 text-sm text-white ring-1 ring-white/5 transition-all hover:ring-white/15 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
+                    >
+                      {TOPICS.map((t) => (
+                        <option key={t} value={t} className="bg-[#0B0A10]">
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className={`pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 transition-transform duration-200 ${
+                        topicFocused ? 'rotate-180 text-[#C084FC]' : 'text-[#8D899E]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </div>
                 </div>
 
                 <div>
-                  <label htmlFor="contact-message" className="block text-xs text-[#8D899E]">
-                    Message
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="contact-message" className="block text-xs text-[#8D899E]">
+                      Message
+                    </label>
+                    {error ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#F59E0B]">
+                        <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Minimum 6 characters</span>
+                      </span>
+                    ) : messageValid ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#34D399]">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Ready</span>
+                      </span>
+                    ) : null}
+                  </div>
                   <textarea
                     id="contact-message"
                     rows={5}
                     maxLength={600}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? 'contact-message-error' : undefined}
                     value={message}
                     onChange={(e) => {
                       setMessage(e.target.value);
                       setError(null);
                     }}
                     placeholder="Tell the operator which asset, region, or question you need confirmed."
-                    className="mt-2 w-full rounded-xl bg-[#05040A]/90 px-4 py-3 text-sm text-white placeholder:text-[#777484]/70 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
+                    className={`mt-2 w-full rounded-xl bg-[#05040A]/90 px-4 py-3 text-sm text-white placeholder:text-[#777484]/70 transition-all focus:outline-none ${
+                      error
+                        ? 'ring-1 ring-[#F59E0B]/80'
+                        : messageValid
+                          ? 'ring-1 ring-[#34D399]/35 focus:ring-[#A855F7]'
+                          : 'ring-1 ring-white/5 hover:ring-white/15 focus:ring-[#A855F7]'
+                    }`}
                   />
                 </div>
 
                 {error && (
-                  <p role="alert" className="text-xs text-[#D4AF37]">
-                    {error}
+                  <p
+                    id="contact-message-error"
+                    role="alert"
+                    className="flex items-center gap-2 text-xs text-[#D4AF37]"
+                  >
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{error}</span>
                   </p>
                 )}
 
                 <MagneticButton
                   type="submit"
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#E8E8F0] px-7 py-3 text-sm font-semibold text-[#05040A] transition-colors hover:bg-white"
+                  cursorMode="cta"
+                  cursorLabel="Prepare"
+                  className="group inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#E8E8F0] px-7 py-3 text-sm font-semibold text-[#05040A] transition-colors hover:bg-white"
                 >
                   <span>Prepare WhatsApp Message</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </MagneticButton>
               </div>
             </form>

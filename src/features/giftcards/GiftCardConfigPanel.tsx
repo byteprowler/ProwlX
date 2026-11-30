@@ -25,30 +25,59 @@ export const GiftCardConfigPanel: React.FC = () => {
     setCardFlipped,
     nudgeCardRotation,
     resetCardOrientation,
+    giftCardDraftsRef,
   } = useExperience();
 
   const cards = BUSINESS_CONFIG.giftCards;
   const selectedCard =
     cards.find((c) => c.id === selectedCardId) ?? cards[0];
 
-  const [selectedRegion, setSelectedRegion] = useState<string>(
-    selectedCard.regions[0]
+  const initialDraft = giftCardDraftsRef.current[selectedCard.id];
+  const [selectedRegion, setSelectedRegion] = useState<string>(() =>
+    initialDraft?.region && selectedCard.regions.includes(initialDraft.region)
+      ? initialDraft.region
+      : selectedCard.regions[0]
   );
-  const [selectedDenom, setSelectedDenom] = useState<number>(
-    selectedCard.denominations[1] ?? selectedCard.denominations[0]
+  const [selectedDenom, setSelectedDenom] = useState<number>(() =>
+    initialDraft?.denomination &&
+    selectedCard.denominations.includes(initialDraft.denomination)
+      ? initialDraft.denomination
+      : selectedCard.denominations[1] ?? selectedCard.denominations[0]
   );
-  const [quantity, setQuantity] = useState<number>(1);
-  const [notes, setNotes] = useState<string>('');
+  const [quantity, setQuantity] = useState<number>(
+    () => initialDraft?.quantity ?? 1
+  );
+  const [notes, setNotes] = useState<string>(() => initialDraft?.notes ?? '');
   const [modalDispatch, setModalDispatch] = useState<WhatsAppDispatchResult | null>(
     null
   );
 
   useEffect(() => {
-    setSelectedRegion(selectedCard.regions[0]);
-    setSelectedDenom(
-      selectedCard.denominations[1] ?? selectedCard.denominations[0]
+    const saved = giftCardDraftsRef.current[selectedCard.id];
+    setSelectedRegion(
+      saved?.region && selectedCard.regions.includes(saved.region)
+        ? saved.region
+        : selectedCard.regions[0]
     );
-  }, [selectedCard]);
+    setSelectedDenom(
+      saved?.denomination && selectedCard.denominations.includes(saved.denomination)
+        ? saved.denomination
+        : selectedCard.denominations[1] ?? selectedCard.denominations[0]
+    );
+    if (saved) {
+      setQuantity(saved.quantity);
+      setNotes(saved.notes);
+    }
+  }, [selectedCard, giftCardDraftsRef]);
+
+  useEffect(() => {
+    giftCardDraftsRef.current[selectedCard.id] = {
+      region: selectedRegion,
+      denomination: selectedDenom,
+      quantity,
+      notes,
+    };
+  }, [selectedCard.id, selectedRegion, selectedDenom, quantity, notes, giftCardDraftsRef]);
 
   const handleRequestPurchase = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +102,8 @@ export const GiftCardConfigPanel: React.FC = () => {
               <button
                 key={card.id}
                 type="button"
+                data-cursor="cta"
+                data-cursor-label={card.brand}
                 onClick={() => {
                   setSelectedCardId(card.id);
                   setCardFlipped(false);
@@ -93,6 +124,7 @@ export const GiftCardConfigPanel: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            data-cursor="cta"
             onClick={() => nudgeCardRotation(-0.65)}
             aria-label="Rotate gift card left"
             title="Rotate left"
@@ -102,6 +134,7 @@ export const GiftCardConfigPanel: React.FC = () => {
           </button>
           <button
             type="button"
+            data-cursor="cta"
             onClick={() => nudgeCardRotation(0.65)}
             aria-label="Rotate gift card right"
             title="Rotate right"
@@ -111,6 +144,8 @@ export const GiftCardConfigPanel: React.FC = () => {
           </button>
           <button
             type="button"
+            data-cursor="cta"
+            data-cursor-label="Flip"
             onClick={() => setCardFlipped((prev) => !prev)}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-[#E8E8F0] transition-colors hover:bg-white/20 whitespace-nowrap"
           >
@@ -119,6 +154,7 @@ export const GiftCardConfigPanel: React.FC = () => {
           </button>
           <button
             type="button"
+            data-cursor="cta"
             onClick={() => resetCardOrientation()}
             aria-label="Reset card orientation"
             title="Reset orientation"
@@ -149,6 +185,7 @@ export const GiftCardConfigPanel: React.FC = () => {
                 <button
                   key={region}
                   type="button"
+                  data-cursor="cta"
                   onClick={() => setSelectedRegion(region)}
                   className={`min-h-[40px] rounded-full px-4 py-1.5 font-mono-tabular text-xs font-semibold transition-colors ${
                     active
@@ -176,6 +213,7 @@ export const GiftCardConfigPanel: React.FC = () => {
                   <button
                     key={denom}
                     type="button"
+                    data-cursor="cta"
                     onClick={() => setSelectedDenom(denom)}
                     className={`min-h-[40px] rounded-full px-4 py-1.5 font-mono-tabular text-xs font-semibold transition-colors ${
                       active
@@ -198,9 +236,10 @@ export const GiftCardConfigPanel: React.FC = () => {
             >
               Quantity
             </label>
-            <div className="mt-2 flex items-center justify-between rounded-full bg-[#05040A]/90 px-2 py-1">
+            <div className="mt-2 flex items-center justify-between rounded-full bg-[#05040A]/90 px-2 py-1 ring-1 ring-white/5 focus-within:ring-[#A855F7]">
               <button
                 type="button"
+                data-cursor={quantity <= 1 ? 'disabled' : 'cta'}
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 aria-label="Decrease quantity"
                 className="h-9 w-9 rounded-full text-sm text-white hover:bg-white/10"
@@ -221,6 +260,7 @@ export const GiftCardConfigPanel: React.FC = () => {
               />
               <button
                 type="button"
+                data-cursor={quantity >= 20 ? 'disabled' : 'cta'}
                 onClick={() => setQuantity((q) => Math.min(20, q + 1))}
                 aria-label="Increase quantity"
                 className="h-9 w-9 rounded-full text-sm text-white hover:bg-white/10"
@@ -243,7 +283,7 @@ export const GiftCardConfigPanel: React.FC = () => {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Delivery timing or currency preference"
-            className="mt-2 min-h-[44px] w-full rounded-xl bg-[#05040A]/90 px-4 py-2.5 text-sm text-white placeholder:text-[#777484]/70 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
+            className="mt-2 min-h-[44px] w-full rounded-xl bg-[#05040A]/90 px-4 py-2.5 text-sm text-white ring-1 ring-white/5 placeholder:text-[#777484]/70 transition-all hover:ring-white/15 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
           />
         </div>
 
@@ -256,10 +296,15 @@ export const GiftCardConfigPanel: React.FC = () => {
 
         <MagneticButton
           type="submit"
-          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#E8E8F0] px-6 py-3 text-sm font-semibold text-[#05040A] transition-colors hover:bg-white"
+          cursorMode="cta"
+          cursorLabel="Quote"
+          className="group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#E8E8F0] px-6 py-3 text-sm font-semibold text-[#05040A] transition-colors hover:bg-white"
         >
           <span>Request Purchase Quote</span>
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <ArrowRight
+            className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
         </MagneticButton>
       </form>
 

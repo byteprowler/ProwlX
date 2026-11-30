@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { CryptoSymbol, ExchangeDirection } from '@/src/types';
+import { CryptoSymbol, ExchangeDirection, NetworkId } from '@/src/types';
 import { BUSINESS_CONFIG } from '@/src/config/business';
 import {
   AssetIdentifier,
@@ -9,6 +9,11 @@ import {
   SceneId,
   ScrollChoreographyState,
 } from '@/src/three/director/types';
+import {
+  RouteTransitionState,
+  TransitionDirector,
+} from '@/src/three/director/transitionDirector';
+import { resolveRouteBaseScene } from '@/src/three/director/scrollChoreography';
 
 export type UniverseStage = SceneId;
 
@@ -19,6 +24,21 @@ export interface NdcZoneRect {
   maxX: number;
   minY: number;
   maxY: number;
+}
+
+export interface ExchangeDraftState {
+  network?: NetworkId;
+  cryptoAmount: string;
+  notes: string;
+  lastEditedField: 'crypto' | 'ngn';
+  ngnInput: string;
+}
+
+export interface GiftCardDraftState {
+  region?: string;
+  denomination?: number;
+  quantity: number;
+  notes: string;
 }
 
 function createInitialInteractionState(): AssetInteractionState {
@@ -51,11 +71,26 @@ interface ExperienceContextValue {
   protectedZonesRef: React.MutableRefObject<Record<string, NdcZoneRect>>;
   setProtectedZone: (id: string, rect: NdcZoneRect | null) => void;
 
-  // SceneDirector orchestration refs & per-asset stable interaction registries
+  // In-memory transient form drafts (never persisted to disk/localStorage)
+  exchangeDraftRef: React.MutableRefObject<ExchangeDraftState>;
+  giftCardDraftsRef: React.MutableRefObject<Record<string, GiftCardDraftState>>;
+
+  // SceneDirector & TransitionDirector orchestration refs
   pathnameRef: React.MutableRefObject<string>;
   sectionElementsRef: React.MutableRefObject<Partial<Record<SceneId, HTMLElement | null>>>;
   registerSectionElement: (id: SceneId, el: HTMLElement | null) => void;
   choreographyRef: React.MutableRefObject<ScrollChoreographyState>;
+  transitionDirectorRef: React.MutableRefObject<TransitionDirector>;
+  beginRouteTransition: (params: {
+    sourceRoute: string;
+    destinationRoute: string;
+    destinationHash: string;
+    isCompact: boolean;
+    reducedMotion: boolean;
+  }) => RouteTransitionState;
+  markRouteReady: (destinationRoute: string) => void;
+  clearThreeTransientInteractions: () => void;
+
   tokenInteractionMapRef: React.MutableRefObject<Record<string, AssetInteractionState>>;
   cardInteractionMapRef: React.MutableRefObject<Record<string, AssetInteractionState>>;
   hoveredAssetRef: React.MutableRefObject<AssetIdentifier | null>;
@@ -77,7 +112,11 @@ const ExperienceContext = createContext<ExperienceContextValue | null>(null);
 export const ExperienceProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [stage, setStage] = useState<UniverseStage>('hero');
+  const initialPath =
+    typeof window !== 'undefined' ? window.location.pathname : '/';
+  const initialScene = resolveRouteBaseScene(initialPath) ?? 'hero';
+
+  const [stage, setStage] = useState<UniverseStage>(initialScene);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<CryptoSymbol>('BTC');
   const [exchangeDirection, setExchangeDirection] =
@@ -92,26 +131,80 @@ export const ExperienceProvider: React.FC<{ children: React.ReactNode }> = ({
   const heroActionFocusRef = useRef<HeroActionFocus>(null);
   const protectedZonesRef = useRef<Record<string, NdcZoneRect>>({});
 
-  const pathnameRef = useRef<string>(
-    typeof window !== 'undefined' ? window.location.pathname : '/'
-  );
+  const exchangeDraftRef = useRef<ExchangeDraftState>({
+    cryptoAmount: '100',
+    notes: '',
+    lastEditedField: 'crypto',
+    ngnInput: '',
+  });
+  const giftCardDraftsRef = useRef<Record<string, GiftCardDraftState>>({});
+
+  const pathnameRef = useRef<string>(initialPath);
   const sectionElementsRef = useRef<Partial<Record<SceneId, HTMLElement | null>>>({});
   const choreographyRef = useRef<ScrollChoreographyState>({
-    route: typeof window !== 'undefined' ? window.location.pathname : '/',
-    primaryScene: 'hero',
-    fromScene: 'hero',
-    toScene: 'hero',
+    route: initialPath,
+    primaryScene: initialScene,
+    fromScene: initialScene,
+    toScene: initialScene,
     transitionProgress: 0,
     scrollDirection: 'idle',
     normalizedScroll: 0,
     scrollY: 0,
     activeTransitionCount: 0,
+    transitionOwner: 'settled',
+    transitionIntent: 'initial',
   });
+  const transitionDirectorRef = useRef<TransitionDirector>(
+    new TransitionDirector(initialPath)
+  );
 
   const tokenInteractionMapRef = useRef<Record<string, AssetInteractionState>>({});
   const cardInteractionMapRef = useRef<Record<string, AssetInteractionState>>({});
   const hoveredAssetRef = useRef<AssetIdentifier | null>(null);
   const draggedAssetRef = useRef<AssetIdentifier | null>(null);
+
+  const beginRouteTransition = useCallback(
+    (params: {
+      sourceRoute: string;
+      destinationRoute: string;
+      destinationHash: string;
+      isCompact: boolean;
+      reducedMotion: boolean;
+    }): RouteTransitionState => {
+      const director = transitionDirectorRef.current;
+      const current = director.getSnapshot();
+      if (current.destinationRoute === params.destinationRoute) {
+        return current;
+      }
+
+      return director.beginRouteTransition({
+        ...params,
+        currentLiveScene: choreographyRef.current.primaryScene,
+      });
+    },
+    []
+  );
+
+  const markRouteReady = useCallback((destinationRoute: string) => {
+    transitionDirectorRef.current.markRouteReady(destinationRoute);
+  }, []);
+
+  const clearThreeTransientInteractions = useCallback(() => {
+    hoveredAssetRef.current = null;
+    draggedAssetRef.current = null;
+    for (const state of Object.values(tokenInteractionMapRef.current)) {
+      state.isDragging = false;
+      state.velRotX = 0;
+      state.velRotY = 0;
+      state.hoverAmount = 0;
+    }
+    for (const state of Object.values(cardInteractionMapRef.current)) {
+      state.isDragging = false;
+      state.velRotX = 0;
+      state.velRotY = 0;
+      state.hoverAmount = 0;
+    }
+  }, []);
 
   const registerSectionElement = useCallback(
     (id: SceneId, el: HTMLElement | null) => {
@@ -282,10 +375,16 @@ export const ExperienceProvider: React.FC<{ children: React.ReactNode }> = ({
         heroActionFocusRef,
         protectedZonesRef,
         setProtectedZone,
+        exchangeDraftRef,
+        giftCardDraftsRef,
         pathnameRef,
         sectionElementsRef,
         registerSectionElement,
         choreographyRef,
+        transitionDirectorRef,
+        beginRouteTransition,
+        markRouteReady,
+        clearThreeTransientInteractions,
         tokenInteractionMapRef,
         cardInteractionMapRef,
         hoveredAssetRef,

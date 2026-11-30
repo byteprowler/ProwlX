@@ -163,6 +163,14 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
     if (particlesRef.current) {
       particlesRef.current.rotation.y = elapsed * 0.015 + pointerRef.current.x * 0.06;
       particlesRef.current.rotation.x = pointerRef.current.y * 0.03;
+      const targetParticleOpacity =
+        0.36 * Math.max(0.28, shaderMatRef.current?.uniforms.uDim.value ?? 1);
+      particleMaterial.opacity = THREE.MathUtils.damp(
+        particleMaterial.opacity,
+        targetParticleOpacity,
+        5.5,
+        delta
+      );
     }
   });
 

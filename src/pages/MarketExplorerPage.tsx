@@ -70,10 +70,15 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
             </span>
             <button
               type="button"
+              data-cursor="cta"
+              data-cursor-label="Refresh"
               onClick={onRefresh}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#0B0A10]/90 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-white/15"
+              className="group inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#0B0A10]/90 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-white/15"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RefreshCw
+                className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-45"
+                aria-hidden="true"
+              />
               <span>Refresh</span>
             </button>
           </div>
@@ -109,6 +114,7 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                     <button
                       key={item.id}
                       type="button"
+                      data-cursor="cta"
                       onClick={() =>
                         setCategoryFilter(item.id as 'all' | 'layer1' | 'stablecoin')
                       }
@@ -248,12 +254,14 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                       return (
                         <tr
                           key={asset.symbol}
+                          data-cursor="token-inspect"
+                          data-cursor-label={`Inspect ${asset.symbol}`}
                           onMouseEnter={() => setSelectedAsset(asset.symbol)}
                           onClick={() => {
                             setSelectedAsset(asset.symbol);
                             resetTokenOrientation();
                           }}
-                          className={`cursor-pointer transition-colors ${
+                          className={`transition-colors ${
                             focused ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'
                           }`}
                         >
@@ -295,12 +303,16 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                             <div className="inline-flex items-center gap-2">
                               <Link
                                 to={`/exchange?asset=${asset.symbol}&direction=sell`}
+                                data-cursor="cta"
+                                data-cursor-label={`Sell ${asset.symbol}`}
                                 className="rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20"
                               >
                                 Sell
                               </Link>
                               <Link
                                 to={`/exchange?asset=${asset.symbol}&direction=buy`}
+                                data-cursor="cta"
+                                data-cursor-label={`Buy ${asset.symbol}`}
                                 className="rounded-full bg-[#7C3AED] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#6D28D9]"
                               >
                                 Buy

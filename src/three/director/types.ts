@@ -26,6 +26,19 @@ export type SceneId =
 
 export type ScrollDirection = 'down' | 'up' | 'idle';
 
+export type TransitionOwner = 'scroll' | 'route' | 'settled';
+
+export type RouteTransitionIntent =
+  | 'initial'
+  | 'crypto-to-exchange'
+  | 'markets-to-exchange'
+  | 'universe-to-giftcards'
+  | 'exchange-to-giftcards'
+  | 'giftcards-to-exchange'
+  | 'return-to-universe'
+  | 'editorial'
+  | 'legal';
+
 export type InteractionPriority =
   | 'navigation'
   | 'dragging'
@@ -55,6 +68,7 @@ export interface CameraPose {
   z: number;
   lx: number;
   ly: number;
+  fovDelta: number;
 }
 
 export interface LightingSpec {
@@ -96,10 +110,14 @@ export interface ScrollChoreographyState {
   normalizedScroll: number;
   scrollY: number;
   activeTransitionCount: number;
+  transitionOwner?: TransitionOwner;
+  transitionIntent?: RouteTransitionIntent;
 }
 
 export interface SceneDirectorTelemetry {
   route: string;
+  sourceRoute: string;
+  destinationRoute: string;
   activeScene: SceneId;
   previousScene: SceneId;
   fromScene: SceneId;
@@ -107,6 +125,12 @@ export interface SceneDirectorTelemetry {
   scrollDirection: ScrollDirection;
   normalizedScroll: number;
   transitionProgress: number;
+  transitionIntent: RouteTransitionIntent;
+  transitionOwner: TransitionOwner;
+  transitionId: number;
+  interrupted: boolean;
+  routeReady: boolean;
+  cameraFov: number;
   selectedAsset: CryptoSymbol;
   selectedCardId: string;
   hoveredAsset: AssetIdentifier | null;
