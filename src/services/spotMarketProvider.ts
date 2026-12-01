@@ -35,6 +35,7 @@ interface BybitTickerItem {
   symbol?: string;
   lastPrice?: string;
   price24hPcnt?: string;
+  turnover24h?: string;
 }
 
 interface BybitTickersResponse {
@@ -59,6 +60,8 @@ export function createEmptySpotPrices(
       priceUsdt: null,
       priceUsd: null,
       change24h: null,
+      marketCapUsd: null,
+      volume24hUsd: null,
       lastUpdated: null,
       source: 'unavailable',
     };
@@ -66,16 +69,26 @@ export function createEmptySpotPrices(
   return entries;
 }
 
-function parseFinitePositive(raw: string | undefined): number | null {
-  if (!raw) return null;
-  const parsed = Number.parseFloat(raw);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+function parseFinitePositive(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 ? raw : null;
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    const parsed = Number.parseFloat(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }
+  return null;
 }
 
-function parseFiniteNumber(raw: string | undefined): number | null {
-  if (!raw) return null;
-  const parsed = Number.parseFloat(raw);
-  return Number.isFinite(parsed) ? parsed : null;
+function parseFiniteNumber(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : null;
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    const parsed = Number.parseFloat(raw);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 async function fetchWithTimeout(
@@ -109,9 +122,8 @@ async function fetchWithTimeout(
 
 /**
  * Primary browser-safe public spot market provider (CoinGecko v3 simple/price).
- * Returns CORS-enabled JSON (`Access-Control-Allow-Origin: *`) reliably across
- * browsers without API credentials, and supplies live USDT/USD pricing so
- * USDT is never assumed to equal 1.0000 USD.
+ * Fetches live USD spot, market cap, 24h volume, 24h change, and timestamp
+ * across ProwlX's 6 configured commercial crypto assets.
  */
 export class CoinGeckoSpotMarketProvider implements SpotMarketProvider {
   readonly id: SpotMarketSource = 'coingecko-reference';
@@ -124,28 +136,31 @@ export class CoinGeckoSpotMarketProvider implements SpotMarketProvider {
     const ids = assets.map((a) => a.coingeckoId).join(',');
     const endpoint = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(
       ids
-    )}&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true`;
+    )}&vs_currencies=usd&include_market_cap=true&include_24hr_vol=true&include_24hr_change=true&include_last_updated_at=true`;
 
-    const response = await fetchWithTimeout(endpoint, 6000, signal);
+    const response = await fetchWithTimeout(endpoint, 6500, signal);
 
     if (!response.ok) {
-      throw new Error(`CoinGecko spot feed returned HTTP ${response.status}`);
+      throw new Error(
+        response.status === 429
+          ? 'CoinGecko spot feed rate limit reached (HTTP 429).'
+          : `CoinGecko spot feed returned HTTP ${response.status}`
+      );
     }
 
     const json = (await response.json()) as Record<
       string,
       {
         usd?: number;
+        usd_market_cap?: number;
+        usd_24h_vol?: number;
         usd_24h_change?: number;
         last_updated_at?: number;
       }
     >;
 
     const tetherRecord = json.tether;
-    const usdtUsdRate =
-      tetherRecord && typeof tetherRecord.usd === 'number' && tetherRecord.usd > 0
-        ? tetherRecord.usd
-        : null;
+    const usdtUsdRate = parseFinitePositive(tetherRecord?.usd);
 
     const prices = createEmptySpotPrices(assets);
     let hasAtLeastOnePrice = false;
@@ -153,13 +168,14 @@ export class CoinGeckoSpotMarketProvider implements SpotMarketProvider {
 
     for (const asset of assets) {
       const record = json[asset.coingeckoId];
-      if (record && typeof record.usd === 'number' && record.usd > 0) {
+      const usdPrice = parseFinitePositive(record?.usd);
+      if (usdPrice !== null) {
         hasAtLeastOnePrice = true;
         const priceUsdt =
           asset.symbol === 'USDT'
             ? 1
             : usdtUsdRate !== null
-              ? record.usd / usdtUsdRate
+              ? usdPrice / usdtUsdRate
               : null;
 
         prices[asset.symbol] = {
@@ -167,11 +183,14 @@ export class CoinGeckoSpotMarketProvider implements SpotMarketProvider {
           coingeckoId: asset.coingeckoId,
           spotPair: asset.symbol === 'USDT' ? 'USDT/USD' : `${asset.symbol}/USDT`,
           priceUsdt,
-          priceUsd: record.usd,
-          change24h:
-            typeof record.usd_24h_change === 'number' ? record.usd_24h_change : null,
+          priceUsd: usdPrice,
+          change24h: parseFiniteNumber(record?.usd_24h_change),
+          marketCapUsd: parseFinitePositive(record?.usd_market_cap),
+          volume24hUsd: parseFinitePositive(record?.usd_24h_vol),
           lastUpdated:
-            typeof record.last_updated_at === 'number'
+            typeof record?.last_updated_at === 'number' &&
+            Number.isFinite(record.last_updated_at) &&
+            record.last_updated_at > 0
               ? new Date(record.last_updated_at * 1000).toISOString()
               : nowIso,
           source: 'coingecko-reference',
@@ -195,9 +214,8 @@ export class CoinGeckoSpotMarketProvider implements SpotMarketProvider {
 
 /**
  * Secondary public Bybit V5 spot provider (GET /v5/market/tickers?category=spot).
- * Note: api.bybit.com may enforce regional WAF/CORS restrictions in certain
- * browsers, so it is used only as an isolated fallback with its own timeout
- * rather than blocking the primary browser-safe CoinGecko spot feed.
+ * Note: Supplies exchange spot price, 24h change, and 24h turnover when CoinGecko
+ * is throttled; does not invent market capitalization when unavailable.
  */
 export class BybitSpotMarketProvider implements SpotMarketProvider {
   readonly id: SpotMarketSource = 'bybit-spot';
@@ -210,7 +228,7 @@ export class BybitSpotMarketProvider implements SpotMarketProvider {
     const baseUrl = BUSINESS_CONFIG.marketProviders.bybitSpotBaseUrl.replace(/\/+$/, '');
     const endpoint = `${baseUrl}/v5/market/tickers?category=spot`;
 
-    const response = await fetchWithTimeout(endpoint, 4000, signal);
+    const response = await fetchWithTimeout(endpoint, 4500, signal);
 
     if (!response.ok) {
       throw new Error(`Bybit Spot V5 returned HTTP ${response.status}`);
@@ -250,6 +268,8 @@ export class BybitSpotMarketProvider implements SpotMarketProvider {
           priceUsdt: 1,
           priceUsd: usdtUsdRate,
           change24h: usdcUsdtChange !== null ? -usdcUsdtChange * 100 : null,
+          marketCapUsd: null,
+          volume24hUsd: null,
           lastUpdated: timestampIso,
           source: 'bybit-spot',
         };
@@ -262,6 +282,7 @@ export class BybitSpotMarketProvider implements SpotMarketProvider {
       const item = bySymbol.get(pair);
       const lastUsdt = parseFinitePositive(item?.lastPrice);
       const pcnt24h = parseFiniteNumber(item?.price24hPcnt);
+      const turnoverUsdt = parseFinitePositive(item?.turnover24h);
 
       if (lastUsdt !== null) {
         hasAtLeastOneSpotPair = true;
@@ -272,6 +293,11 @@ export class BybitSpotMarketProvider implements SpotMarketProvider {
           priceUsdt: lastUsdt,
           priceUsd: usdtUsdRate !== null ? lastUsdt * usdtUsdRate : lastUsdt,
           change24h: pcnt24h !== null ? pcnt24h * 100 : null,
+          marketCapUsd: null,
+          volume24hUsd:
+            turnoverUsdt !== null && usdtUsdRate !== null
+              ? turnoverUsdt * usdtUsdRate
+              : turnoverUsdt,
           lastUpdated: timestampIso,
           source: 'bybit-spot',
         };

@@ -459,6 +459,7 @@ export const UniverseCanvas: React.FC = () => {
     setAssetHovered,
     resetTokenOrientation,
     resetCardOrientation,
+    marketMetricsRef,
   } = useExperience();
 
   const { supported, isSoftwareRenderer, checked } = useWebGLSupport();
@@ -717,6 +718,7 @@ export const UniverseCanvas: React.FC = () => {
           onHoverAsset={(id, hovered) => setAssetHovered('token', id, hovered)}
           isSoftwareGl={isSoftwareRenderer}
           qualityTier={qualityTier}
+          marketMetricsRef={marketMetricsRef}
         />
 
         <GiftCards3D

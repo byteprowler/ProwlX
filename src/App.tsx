@@ -84,6 +84,18 @@ const RouteFallback: React.FC = () => (
   </div>
 );
 
+import { computeConstellationMetrics } from '@/src/services/constellationMetrics';
+import { useExperience } from '@/src/context/ExperienceContext';
+import { MarketFeedState } from '@/src/types';
+
+const MarketTelemetryBridge: React.FC<{ market: MarketFeedState }> = ({ market }) => {
+  const { marketMetricsRef } = useExperience();
+  React.useEffect(() => {
+    marketMetricsRef.current = computeConstellationMetrics(market.prices);
+  }, [market.prices, marketMetricsRef]);
+  return null;
+};
+
 export default function App() {
   const { market, refresh } = useMarketData();
 
@@ -100,6 +112,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ExperienceProvider>
+        <MarketTelemetryBridge market={market} />
         <BrowserRouter>
           <CursorProvider>
             {/* Persistent Full-Viewport WebGL Universe */}

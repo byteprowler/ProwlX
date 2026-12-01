@@ -14,6 +14,10 @@ import {
   TransitionDirector,
 } from '@/src/three/director/transitionDirector';
 import { resolveRouteBaseScene } from '@/src/three/director/scrollChoreography';
+import {
+  computeConstellationMetrics,
+  ConstellationMetric,
+} from '@/src/services/constellationMetrics';
 
 export type UniverseStage = SceneId;
 
@@ -105,6 +109,7 @@ interface ExperienceContextValue {
   nudgeCardRotation: (dy: number, dx?: number) => void;
   resetTokenOrientation: (assetId?: CryptoSymbol) => void;
   resetCardOrientation: (cardId?: string) => void;
+  marketMetricsRef: React.MutableRefObject<Record<CryptoSymbol, ConstellationMetric>>;
 }
 
 const ExperienceContext = createContext<ExperienceContextValue | null>(null);
@@ -130,6 +135,9 @@ export const ExperienceProvider: React.FC<{ children: React.ReactNode }> = ({
   const scrollProgressRef = useRef(0);
   const heroActionFocusRef = useRef<HeroActionFocus>(null);
   const protectedZonesRef = useRef<Record<string, NdcZoneRect>>({});
+  const marketMetricsRef = useRef<Record<CryptoSymbol, ConstellationMetric>>(
+    computeConstellationMetrics(undefined)
+  );
 
   const exchangeDraftRef = useRef<ExchangeDraftState>({
     cryptoAmount: '100',
@@ -398,6 +406,7 @@ export const ExperienceProvider: React.FC<{ children: React.ReactNode }> = ({
         nudgeCardRotation,
         resetTokenOrientation,
         resetCardOrientation,
+        marketMetricsRef,
       }}
     >
       {children}

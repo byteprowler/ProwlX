@@ -359,34 +359,92 @@ export function resolveTokenScenePose(
   }
 
   if (scene === 'markets') {
+    const metric = ctx.marketMetrics?.[id as CryptoSymbol];
+    const capScale = metric?.capScaleMultiplier ?? 1.0;
+    const cadence = metric?.activityCadence ?? 1.0;
+
     if (isSelected) {
       return {
-        x: profile.isCompact ? 0.9 : 2.85,
-        y: profile.isCompact ? 2.1 : 0.48,
-        z: profile.isCompact ? -2.2 : 0.6,
-        rx: 0.05,
-        ry: -0.18,
+        x: profile.isCompact ? 0.65 : 3.05,
+        y: profile.isCompact ? 0.92 : 0.44,
+        z: profile.isCompact ? -1.45 : 0.45,
+        rx: 0.05 - ctx.pointer.y * 0.06 * profile.parallaxStrength,
+        ry: -0.22 + ctx.pointer.x * 0.12 * profile.parallaxStrength,
         rz: 0,
-        scale: profile.isCompact ? 0.72 * profile.tokenStageScale : 1.18,
+        scale:
+          (profile.isCompact ? 0.56 * profile.tokenStageScale : 0.96) *
+          (0.9 + (capScale - 0.8) * 0.45),
         visible: true,
         inspectionWeight: 1,
-        ambientWeight: 0.45,
+        ambientWeight: 0.42 * cadence,
       };
     }
 
-    const commIdx = COMMERCIAL_TOKENS.indexOf(id as CryptoSymbol);
-    const selectedIdx = Math.max(0, COMMERCIAL_TOKENS.indexOf(ctx.selectedAsset));
+    const layer1Peers = (['BTC', 'ETH', 'SOL', 'BNB'] as CryptoSymbol[]).filter(
+      (s) => s !== ctx.selectedAsset
+    );
+    const stablePeers = (['USDT', 'USDC'] as CryptoSymbol[]).filter(
+      (s) => s !== ctx.selectedAsset
+    );
+    const l1Index = layer1Peers.indexOf(id as CryptoSymbol);
+    const stIndex = stablePeers.indexOf(id as CryptoSymbol);
+
+    if (profile.isCompact) {
+      const compactIdx = COMMERCIAL_TOKENS.filter((s) => s !== ctx.selectedAsset).indexOf(
+        id as CryptoSymbol
+      );
+      return {
+        x: -1.35 + Math.max(0, compactIdx) * 0.66,
+        y: stIndex >= 0 ? 0.48 : 1.18,
+        z: -4.9 - (compactIdx % 2) * 0.55,
+        rx: 0.06,
+        ry: -0.15,
+        rz: 0,
+        scale: 0.25 * capScale,
+        visible: true,
+        inspectionWeight: 0,
+        ambientWeight: 0.58 * cadence,
+      };
+    }
+
+    if (l1Index >= 0) {
+      const arcSlots: Array<[number, number, number]> = [
+        [2.32, 1.32, -2.55],
+        [3.65, 1.62, -3.15],
+        [4.92, 1.24, -2.65],
+        [4.28, 0.42, -3.45],
+      ];
+      const [x, y, z] = arcSlots[l1Index] ?? [3.6, 1.35, -3.0];
+      return {
+        x,
+        y,
+        z,
+        rx: 0.06,
+        ry: -0.24 + (l1Index - 1) * 0.08,
+        rz: 0,
+        scale: 0.52 * capScale,
+        visible: true,
+        inspectionWeight: 0,
+        ambientWeight: 0.68 * cadence,
+      };
+    }
+
+    const stableSlots: Array<[number, number, number]> = [
+      [2.42, -0.58, -2.45],
+      [4.25, -0.68, -2.75],
+    ];
+    const [sx, sy, sz] = stableSlots[Math.max(0, stIndex)] ?? [3.2, -0.62, -2.6];
     return {
-      x: (profile.isCompact ? 1.4 : 3.6) + (commIdx - selectedIdx) * 1.1,
-      y: -1.7 + commIdx * 0.45,
-      z: profile.isCompact ? -6.5 : -4.6,
-      rx: 0.06,
-      ry: -0.2,
+      x: sx,
+      y: sy,
+      z: sz,
+      rx: 0.04,
+      ry: -0.16,
       rz: 0,
-      scale: profile.isCompact ? 0.26 : 0.44,
+      scale: 0.5 * capScale,
       visible: true,
       inspectionWeight: 0,
-      ambientWeight: 0.7,
+      ambientWeight: 0.52 * cadence,
     };
   }
 

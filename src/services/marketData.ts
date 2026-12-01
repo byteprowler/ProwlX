@@ -6,12 +6,14 @@ import {
 } from '@/src/services/spotMarketProvider';
 
 const CACHE_TTL_MS = 60_000;
-const SESSION_CACHE_KEY = 'prowlx:spot-market-cache:v1';
+const SESSION_CACHE_KEY = 'prowlx:spot-market-cache:v2';
 
 let cachedState: {
   timestamp: number;
   data: MarketFeedState;
 } | null = null;
+
+let inFlightSpotRequest: Promise<MarketFeedState> | null = null;
 
 const spotProvider = new CompositeSpotMarketProvider();
 
@@ -70,51 +72,62 @@ export async function fetchPublicMarketData(force = false): Promise<MarketFeedSt
     return existing.data;
   }
 
-  try {
-    const spot = await spotProvider.fetchSpotMarkets(BUSINESS_CONFIG.cryptoAssets);
+  if (inFlightSpotRequest && !force) {
+    return inFlightSpotRequest;
+  }
 
-    const result: MarketFeedState = {
-      status: 'ready',
-      prices: spot.prices,
-      spotSource: spot.spotSource,
-      spotSourceLabel: spot.spotSourceLabel,
-      usdtUsdRate: spot.usdtUsdRate,
-      isStale: false,
-      fetchedAt: spot.fetchedAt,
-      errorMessage: null,
-    };
+  const request = (async (): Promise<MarketFeedState> => {
+    try {
+      const spot = await spotProvider.fetchSpotMarkets(BUSINESS_CONFIG.cryptoAssets);
 
-    const nextCache = { timestamp: Date.now(), data: result };
-    cachedState = nextCache;
-    writePersistedSpotCache(nextCache);
-    return result;
-  } catch (err) {
-    const errMsg =
-      err instanceof Error
-        ? err.message
-        : 'Public spot market feed is currently unreachable.';
+      const result: MarketFeedState = {
+        status: 'ready',
+        prices: spot.prices,
+        spotSource: spot.spotSource,
+        spotSourceLabel: spot.spotSourceLabel,
+        usdtUsdRate: spot.usdtUsdRate,
+        isStale: false,
+        fetchedAt: spot.fetchedAt,
+        errorMessage: null,
+      };
 
-    const lastKnown = cachedState ?? readPersistedSpotCache();
-    if (lastKnown) {
+      const nextCache = { timestamp: Date.now(), data: result };
+      cachedState = nextCache;
+      writePersistedSpotCache(nextCache);
+      return result;
+    } catch (err) {
+      const errMsg =
+        err instanceof Error
+          ? err.message
+          : 'Public spot market feed is currently unreachable.';
+
+      const lastKnown = cachedState ?? readPersistedSpotCache();
+      if (lastKnown) {
+        return {
+          ...lastKnown.data,
+          status: 'stale',
+          isStale: true,
+          errorMessage: errMsg,
+        };
+      }
+
       return {
-        ...lastKnown.data,
-        status: 'stale',
-        isStale: true,
+        status: 'unavailable',
+        prices: createEmptySpotPrices(),
+        spotSource: 'unavailable',
+        spotSourceLabel: 'Unavailable',
+        usdtUsdRate: null,
+        isStale: false,
+        fetchedAt: new Date().toISOString(),
         errorMessage: errMsg,
       };
+    } finally {
+      inFlightSpotRequest = null;
     }
+  })();
 
-    return {
-      status: 'unavailable',
-      prices: createEmptySpotPrices(),
-      spotSource: 'unavailable',
-      spotSourceLabel: 'Unavailable',
-      usdtUsdRate: null,
-      isStale: false,
-      fetchedAt: new Date().toISOString(),
-      errorMessage: errMsg,
-    };
-  }
+  inFlightSpotRequest = request;
+  return request;
 }
 
 export function formatCurrencyValue(
@@ -142,6 +155,26 @@ export function formatCurrencyValue(
     currency: 'USD',
     minimumFractionDigits: value < 2 ? 4 : 2,
     maximumFractionDigits: value < 2 ? 4 : 2,
+  }).format(value);
+}
+
+export function formatCompactCurrencyUsd(value: number | null): string {
+  if (value === null || !Number.isFinite(value) || value <= 0) {
+    return 'Unavailable';
+  }
+  if (value >= 1e12) {
+    return `$${(value / 1e12).toFixed(2)}T`;
+  }
+  if (value >= 1e9) {
+    return `$${(value / 1e9).toFixed(2)}B`;
+  }
+  if (value >= 1e6) {
+    return `$${(value / 1e6).toFixed(1)}M`;
+  }
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 0,
   }).format(value);
 }
 

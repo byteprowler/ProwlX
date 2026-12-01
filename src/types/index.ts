@@ -59,8 +59,35 @@ export interface MarketPriceEntry {
   priceUsdt: number | null;
   priceUsd: number | null;
   change24h: number | null;
+  marketCapUsd: number | null;
+  volume24hUsd: number | null;
   lastUpdated: string | null;
   source: SpotMarketSource;
+}
+
+export type MarketTimeframe = '24H' | '7D' | '30D' | '90D' | '1Y';
+
+export interface HistoricalPricePoint {
+  timestampMs: number;
+  priceUsd: number;
+}
+
+export type HistoricalSeriesStatus = 'ready' | 'rate-limited' | 'error' | 'empty';
+
+export interface HistoricalSeriesResult {
+  symbol: CryptoSymbol;
+  coingeckoId: string;
+  timeframe: MarketTimeframe;
+  points: HistoricalPricePoint[];
+  periodHighUsd: number | null;
+  periodLowUsd: number | null;
+  periodChangePct: number | null;
+  fetchedAtIso: string;
+  sourceLabel: string;
+  isCachedFallback: boolean;
+  cacheAgeMs: number;
+  status: HistoricalSeriesStatus;
+  errorMessage: string | null;
 }
 
 export interface P2PRateSnapshot {

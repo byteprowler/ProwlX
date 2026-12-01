@@ -2,6 +2,7 @@ import { CryptoSymbol, ExchangeDirection } from '@/src/types';
 import { VisualTokenSymbol } from '@/src/three/assetRegistry';
 import { SceneViewportProfile } from '@/src/three/responsiveScene';
 import { HeroActionFocus, NdcZoneRect } from '@/src/context/ExperienceContext';
+import type { ConstellationMetric } from '@/src/services/constellationMetrics';
 
 export type CryptoAssetId = VisualTokenSymbol;
 export type GiftCardAssetId = string;
@@ -98,6 +99,7 @@ export interface SceneEvalContext {
   zones: Record<string, NdcZoneRect>;
   elapsed: number;
   scrollProgress: number;
+  marketMetrics?: Record<CryptoSymbol, ConstellationMetric>;
 }
 
 export interface ScrollChoreographyState {

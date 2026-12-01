@@ -39,6 +39,7 @@ import {
   SceneEvalContext,
   ScrollChoreographyState,
 } from '@/src/three/director/types';
+import type { ConstellationMetric } from '@/src/services/constellationMetrics';
 import { CryptoSymbol, ExchangeDirection } from '@/src/types';
 
 interface TokenRigRefs {
@@ -47,6 +48,7 @@ interface TokenRigRefs {
   selectionGroup: THREE.Group | null;
   hoverGroup: THREE.Group | null;
   dragGroup: THREE.Group | null;
+  momentumRing: THREE.Mesh | null;
   shaderMats: THREE.Material[];
 }
 
@@ -69,6 +71,7 @@ interface CryptoTokens3DProps {
   onHoverAsset: (id: CryptoAssetId, hovered: boolean) => void;
   isSoftwareGl: boolean;
   qualityTier: RenderingQualityTier;
+  marketMetricsRef: React.MutableRefObject<Record<CryptoSymbol, ConstellationMetric>>;
 }
 
 interface SharedTokenGeometries {
@@ -479,6 +482,7 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
   onHoverAsset,
   isSoftwareGl,
   qualityTier,
+  marketMetricsRef,
 }) => {
   const { camera, size, gl } = useThree();
   const rigMapRef = useRef<Record<string, TokenRigRefs>>({});
@@ -520,6 +524,7 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         selectionGroup: null,
         hoverGroup: null,
         dragGroup: null,
+        momentumRing: null,
         shaderMats: [],
       };
     }
@@ -554,10 +559,15 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
       zones: protectedZonesRef.current,
       elapsed,
       scrollProgress: scrollProgressRef.current,
+      marketMetrics: marketMetricsRef.current,
     };
 
     const isBlending =
       choreo.fromScene !== choreo.toScene && choreo.transitionProgress > 0.0005;
+    const blendT = isBlending ? choreo.transitionProgress : 0;
+    const marketsWeight =
+      (choreo.fromScene === 'markets' ? 1 - blendT : 0) +
+      (choreo.toScene === 'markets' ? blendT : 0);
 
     for (const id of ALL_TOKEN_IDS) {
       const rig = rigMapRef.current[id];
@@ -835,6 +845,30 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         );
       }
 
+      // Layer 6: Separate non-recoloring contextual 24h momentum ring strictly for 'markets' scene
+      if (rig.momentumRing) {
+        const ring = rig.momentumRing;
+        const shouldShowRing = def.commerciallyAvailable && marketsWeight > 0.04;
+        ring.visible = shouldShowRing;
+        if (shouldShowRing) {
+          const metric = marketMetricsRef.current[id as CryptoSymbol];
+          const mat = ring.material as THREE.MeshBasicMaterial;
+          const colorHex =
+            metric?.momentum === 'up'
+              ? '#34D399'
+              : metric?.momentum === 'down'
+                ? '#F59E0B'
+                : '#8D899E';
+          mat.color.set(colorHex);
+          const focusBoost = isSelected ? 0.34 : isHovered ? 0.36 : 0.2;
+          mat.opacity = focusBoost * marketsWeight;
+          const cadence = metric?.activityCadence ?? 1.0;
+          const breath =
+            1 + Math.sin(elapsed * (1.25 * cadence) + phase) * 0.025;
+          ring.scale.setScalar(breath);
+        }
+      }
+
       if (isSelected) {
         activeTokenPosRef.current.copy(sg.position);
       }
@@ -932,6 +966,30 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
                           : undefined
                       }
                     />
+                    {CRYPTO_VISUAL_ASSETS[symbol].commerciallyAvailable && (
+                      <mesh
+                        ref={(el) => {
+                          rig.momentumRing = el;
+                        }}
+                        visible={false}
+                        position={[0, 0, -0.22]}
+                      >
+                        <ringGeometry
+                          args={[
+                            CRYPTO_VISUAL_ASSETS[symbol].geometry.radius * 1.18,
+                            CRYPTO_VISUAL_ASSETS[symbol].geometry.radius * 1.24,
+                            48,
+                          ]}
+                        />
+                        <meshBasicMaterial
+                          color="#8D899E"
+                          transparent
+                          opacity={0.22}
+                          depthWrite={false}
+                          side={THREE.DoubleSide}
+                        />
+                      </mesh>
+                    )}
                   </group>
                 </group>
               </group>
