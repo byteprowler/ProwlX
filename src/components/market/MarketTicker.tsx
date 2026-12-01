@@ -7,6 +7,7 @@ import {
 } from '@/src/services/marketData';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
 import { CryptoSymbol, MarketFeedState } from '@/src/types';
+import { FinancialNumber } from '@/src/components/typography';
 
 interface MarketTickerProps {
   market: MarketFeedState;
@@ -68,9 +69,13 @@ export const MarketTicker: React.FC<MarketTickerProps> = ({
           {asset.symbol}
         </span>
         <span className="font-mono-tabular text-[#E8E8F0]">
-          {market.status === 'loading'
-            ? '—'
-            : formatCurrencyValue(entry?.priceUsd ?? null, 'USD')}
+          <FinancialNumber
+            value={
+              market.status === 'loading'
+                ? '—'
+                : formatCurrencyValue(entry?.priceUsd ?? null, 'USD')
+            }
+          />
         </span>
         {typeof change === 'number' && (
           <span
@@ -78,7 +83,10 @@ export const MarketTicker: React.FC<MarketTickerProps> = ({
               isPositive ? 'text-[#34D399]' : 'text-[#F59E0B]'
             }`}
           >
-            {isPositive ? '▲' : '▼'} {Math.abs(change).toFixed(2)}%
+            <FinancialNumber
+              direction={isPositive ? 'up' : 'down'}
+              value={`${isPositive ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%`}
+            />
           </span>
         )}
       </button>
@@ -108,9 +116,13 @@ export const MarketTicker: React.FC<MarketTickerProps> = ({
           <span>Not ProwlX Rate</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono-tabular text-[#C084FC]">
-            {market.status === 'loading'
-              ? 'Updating…'
-              : formatTimestamp(market.fetchedAt)}
+            <FinancialNumber
+              value={
+                market.status === 'loading'
+                  ? 'Updating…'
+                  : formatTimestamp(market.fetchedAt)
+              }
+            />
           </span>
         </div>
 

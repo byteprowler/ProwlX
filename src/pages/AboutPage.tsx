@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { BUSINESS_CONFIG } from '@/src/config/business';
 import { useExperience } from '@/src/context/ExperienceContext';
+import {
+  KineticHeading,
+  MaskedTextReveal,
+} from '@/src/components/typography';
 
 export const AboutPage: React.FC = () => {
   const { setStage } = useExperience();
@@ -15,27 +19,29 @@ export const AboutPage: React.FC = () => {
     <div className="min-h-screen px-5 pb-24 pt-32 sm:px-8 lg:px-12">
       <div className="pointer-events-auto mx-auto max-w-5xl space-y-20">
         {/* Kinetic Editorial Statement */}
-        <div>
-          <p className="text-xs font-medium tracking-[0.22em] text-[#A855F7]">
-            ABOUT PROWLX
-          </p>
-          <h1 className="mt-4 font-display text-4xl font-bold leading-[1.02] text-white sm:text-6xl text-balance">
-            Built for direct digital asset exchange across Nigeria.
-          </h1>
-          <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#B6B2C7] sm:text-lg">
-            ProwlX bridges cryptocurrency liquidity and digital gift card commerce
-            with direct NGN settlement — pairing spatial product clarity with
-            human-confirmed desk execution.
-          </p>
-        </div>
+        <KineticHeading
+          as="h1"
+          trigger="mount"
+          treatment="editorial-mask"
+          eyebrow="ABOUT PROWLX"
+          eyebrowClassName="text-xs font-medium tracking-[0.22em] text-[#A855F7]"
+          title="Built for direct digital asset exchange across Nigeria."
+          titleClassName="mt-4 font-display text-4xl font-bold leading-[1.02] text-white sm:text-6xl text-balance"
+          subtitle="ProwlX bridges cryptocurrency liquidity and digital gift card commerce with direct NGN settlement — pairing spatial product clarity with human-confirmed desk execution."
+          subtitleClassName="mt-6 max-w-2xl text-base leading-relaxed text-[#B6B2C7] sm:text-lg"
+        />
 
         {/* Open Typographic Principles */}
         <div className="grid grid-cols-1 gap-10 border-y border-white/10 py-14 md:grid-cols-3">
           <div>
             <span className="font-mono-tabular text-xs text-[#D4AF37]">01</span>
-            <h2 className="mt-2 font-display text-xl font-semibold text-white">
-              Direct Negotiation
-            </h2>
+            <MaskedTextReveal
+              as="h2"
+              mode="word"
+              direction="up"
+              text="Direct Negotiation"
+              className="mt-2 font-display text-xl font-semibold text-white"
+            />
             <p className="mt-2 text-sm leading-relaxed text-[#8D899E]">
               Every buy, sell, and gift card order is confirmed live with the
               operator before any transfer begins.
@@ -43,9 +49,14 @@ export const AboutPage: React.FC = () => {
           </div>
           <div>
             <span className="font-mono-tabular text-xs text-[#A855F7]">02</span>
-            <h2 className="mt-2 font-display text-xl font-semibold text-white">
-              Non-Custodial Interface
-            </h2>
+            <MaskedTextReveal
+              as="h2"
+              mode="word"
+              direction="up"
+              delay={0.05}
+              text="Non-Custodial Interface"
+              className="mt-2 font-display text-xl font-semibold text-white"
+            />
             <p className="mt-2 text-sm leading-relaxed text-[#8D899E]">
               No user accounts, stored funds, or automated smart-contract locks.
               You remain in control of your wallet.
@@ -53,9 +64,14 @@ export const AboutPage: React.FC = () => {
           </div>
           <div>
             <span className="font-mono-tabular text-xs text-[#C084FC]">03</span>
-            <h2 className="mt-2 font-display text-xl font-semibold text-white">
-              NGN Settlement Focus
-            </h2>
+            <MaskedTextReveal
+              as="h2"
+              mode="word"
+              direction="up"
+              delay={0.1}
+              text="NGN Settlement Focus"
+              className="mt-2 font-display text-xl font-semibold text-white"
+            />
             <p className="mt-2 text-sm leading-relaxed text-[#8D899E]">
               Structured specifically for fast Nigerian Naira settlement across
               verified Layer-1 and stablecoin rails.

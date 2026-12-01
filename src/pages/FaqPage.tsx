@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useExperience } from '@/src/context/ExperienceContext';
 import { Accordion, AccordionItemData } from '@/src/components/ui';
+import { KineticHeading } from '@/src/components/typography';
 
 const FAQ_ITEMS: AccordionItemData[] = [
   {
@@ -59,12 +60,15 @@ export const FaqPage: React.FC = () => {
   return (
     <div className="min-h-screen px-5 pb-24 pt-32 sm:px-8 lg:px-12">
       <div className="pointer-events-auto mx-auto max-w-4xl">
-        <p className="text-xs font-medium tracking-[0.22em] text-[#A855F7]">
-          FREQUENTLY ASKED QUESTIONS
-        </p>
-        <h1 className="mt-3 font-display text-4xl font-bold text-white sm:text-5xl">
-          Operational Clarity
-        </h1>
+        <KineticHeading
+          as="h1"
+          trigger="mount"
+          treatment="slab-shift"
+          eyebrow="FREQUENTLY ASKED QUESTIONS"
+          eyebrowClassName="text-xs font-medium tracking-[0.22em] text-[#A855F7]"
+          title="Operational Clarity"
+          titleClassName="mt-3 font-display text-4xl font-bold text-white sm:text-5xl"
+        />
 
         <Accordion
           items={items}

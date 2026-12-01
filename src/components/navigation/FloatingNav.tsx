@@ -9,6 +9,7 @@ import { MOTION_TOKENS } from '@/src/animation/motionTokens';
 import { useExperience } from '@/src/context/ExperienceContext';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
 import { preloadRouteForPath } from '@/src/App';
+import { DirectionalText } from '@/src/components/typography';
 
 const NAV_ITEMS = [
   { label: 'Universe', path: '/' },
@@ -292,10 +293,14 @@ export const FloatingNav: React.FC = () => {
                     active ? 'text-white' : 'text-[#A09CB0] hover:text-white'
                   }`}
                 >
-                  <span className="inline-block transition-transform duration-150 group-hover:-translate-y-[1px]">
+                  <span
+                    className={`inline-block transition-transform duration-150 ${
+                      active ? 'font-semibold' : 'group-hover:-translate-y-[1px]'
+                    }`}
+                  >
                     {item.label}
                   </span>
-                  {active && (
+                  {active ? (
                     <motion.span
                       layoutId="nav-kinetic-indicator"
                       transition={{
@@ -303,6 +308,11 @@ export const FloatingNav: React.FC = () => {
                         ease: MOTION_TOKENS.ease.predator,
                       }}
                       className="absolute -bottom-0.5 left-0 right-0 h-[1.5px] bg-gradient-to-r from-[#A855F7] to-[#D4AF37]"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -bottom-0.5 left-0 right-0 h-[1px] origin-left scale-x-0 bg-gradient-to-r from-[#A855F7]/70 to-[#D4AF37]/70 transition-transform duration-200 group-hover:scale-x-100"
                     />
                   )}
                 </Link>
@@ -326,7 +336,10 @@ export const FloatingNav: React.FC = () => {
               }}
               className="group hidden sm:inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#E8E8F0] px-5 py-2.5 text-xs font-semibold text-[#05040A] transition-all duration-200 hover:scale-[1.03] hover:bg-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC]"
             >
-              <span>{primaryActionLabel}</span>
+              <DirectionalText
+                text={primaryActionLabel}
+                direction={stage === 'giftcards' ? 'up' : 'down'}
+              />
               <ArrowUpRight
                 className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 aria-hidden="true"

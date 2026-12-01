@@ -53,6 +53,35 @@ export const MOTION_TOKENS = {
   },
 };
 
+export const TYPOGRAPHY_TOKENS = {
+  charStagger: 0.018,
+  charMaxTotalStagger: 0.24,
+  wordStagger: 0.042,
+  lineDuration: 0.52,
+  standardHeadingDuration: 0.44,
+  eyebrowDuration: 0.32,
+  supportingDuration: 0.36,
+  assetNameDuration: 0.24,
+  directionalShiftDuration: 0.2,
+  numericTransitionDuration: 0.18,
+  scrollLimits: {
+    heroParallaxYPx: -24,
+    heroScaleMin: 0.965,
+    heroOpacityMin: 0.72,
+    sectionHeaderDriftX: 16,
+  },
+  pointerLimits: {
+    headlineParallaxMaxPx: 9,
+    headlineRotateDegMax: 1.4,
+  },
+  variableWeight: {
+    displayRest: 700,
+    displayHover: 780,
+    navRest: 500,
+    navActive: 620,
+  },
+} as const;
+
 export interface RouteUiMotionSpec {
   initial: false | { opacity: number; y?: number; x?: number; scale?: number };
   animate: { opacity: number; y: number; x: number; scale: number };

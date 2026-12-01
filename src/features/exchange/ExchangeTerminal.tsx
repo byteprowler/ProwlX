@@ -37,6 +37,13 @@ import {
   SegmentedControl,
   TextInput,
 } from '@/src/components/ui';
+import {
+  AssetNameTransition,
+  DirectionalText,
+  FinancialNumber,
+} from '@/src/components/typography';
+
+const TOKEN_LIST = BUSINESS_CONFIG.cryptoAssets.map((a) => a.symbol);
 
 interface ExchangeTerminalProps {
   market: MarketFeedState;
@@ -254,10 +261,19 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
         <div>
           <p className="text-xs font-medium text-[#A855F7]">
-            NGN Settlement Desk · {directionDescriptor}
+            NGN Settlement Desk · <DirectionalText text={directionDescriptor} />
           </p>
           <h2 className="mt-1 font-display text-2xl font-semibold text-white">
-            {exchangeDirection === 'sell' ? 'Sell' : 'Buy'} {assetConfig.name}
+            <DirectionalText
+              text={exchangeDirection === 'sell' ? 'Sell' : 'Buy'}
+              direction={exchangeDirection === 'sell' ? 'up' : 'down'}
+            />{' '}
+            <AssetNameTransition
+              assetKey={selectedAsset}
+              orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+            >
+              {assetConfig.name}
+            </AssetNameTransition>
           </h2>
         </div>
 
@@ -384,14 +400,20 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[#8D899E]">
               Spot Valuation (
-              {indicativeUsdtValuation !== null
-                ? formatCurrencyValue(indicativeUsdtValuation, 'USDT')
-                : 'Unavailable'}
+              <FinancialNumber
+                value={
+                  indicativeUsdtValuation !== null
+                    ? formatCurrencyValue(indicativeUsdtValuation, 'USDT')
+                    : 'Unavailable'
+                }
+              />
               )
             </span>
             {quote.valid && quote.indicativeNgnSettlement !== null ? (
               <span className="font-mono-tabular font-semibold text-[#C084FC]">
-                {formatCurrencyValue(quote.indicativeNgnSettlement, 'NGN')}
+                <FinancialNumber
+                  value={formatCurrencyValue(quote.indicativeNgnSettlement, 'NGN')}
+                />
               </span>
             ) : (
               <span className="font-medium text-[#D4AF37]">Request a live quote</span>
@@ -401,17 +423,23 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9A96AA]">
             <span>
               USDT/NGN Reference:{' '}
-              {p2p.available
-                ? quote.direction === 'buy'
-                  ? `Customer Buy (${formatCurrencyValue(
-                      p2p.merchantSellUsdtNgn,
-                      'NGN'
-                    )})`
-                  : `Customer Sell (${formatCurrencyValue(
-                      p2p.merchantBuyUsdtNgn,
-                      'NGN'
-                    )})`
-                : 'Request a live quote'}
+              {p2p.available ? (
+                <FinancialNumber
+                  value={
+                    quote.direction === 'buy'
+                      ? `Customer Buy (${formatCurrencyValue(
+                          p2p.merchantSellUsdtNgn,
+                          'NGN'
+                        )})`
+                      : `Customer Sell (${formatCurrencyValue(
+                          p2p.merchantBuyUsdtNgn,
+                          'NGN'
+                        )})`
+                  }
+                />
+              ) : (
+                'Request a live quote'
+              )}
             </span>
             <span className="font-mono-tabular">
               {p2p.sourceLabel} · {p2p.freshness}

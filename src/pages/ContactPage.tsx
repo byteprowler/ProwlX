@@ -27,6 +27,7 @@ import {
   Textarea,
   TextInput,
 } from '@/src/components/ui';
+import { KineticHeading } from '@/src/components/typography';
 
 const TOPIC_OPTIONS: Array<SelectOption<string>> = [
   {
@@ -89,16 +90,17 @@ export const ContactPage: React.FC = () => {
       <div className="mx-auto max-w-[1440px]">
         <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12">
           <div className="pointer-events-auto lg:col-span-5">
-            <p className="text-xs font-medium tracking-[0.22em] text-[#D4AF37]">
-              DIRECT OPERATOR DESK
-            </p>
-            <h1 className="mt-3 font-display text-4xl font-bold text-white sm:text-5xl">
-              Speak directly with ProwlX.
-            </h1>
-            <p className="mt-4 text-base leading-relaxed text-[#B6B2C7]">
-              Every cryptocurrency order and digital gift card request is
-              confirmed personally through WhatsApp prior to settlement.
-            </p>
+            <KineticHeading
+              as="h1"
+              trigger="mount"
+              treatment="orbital-sweep"
+              eyebrow="DIRECT OPERATOR DESK"
+              eyebrowClassName="text-xs font-medium tracking-[0.22em] text-[#D4AF37]"
+              title="Speak directly with ProwlX."
+              titleClassName="mt-3 font-display text-4xl font-bold text-white sm:text-5xl"
+              subtitle="Every cryptocurrency order and digital gift card request is confirmed personally through WhatsApp prior to settlement."
+              subtitleClassName="mt-4 text-base leading-relaxed text-[#B6B2C7]"
+            />
 
             <div className="mt-10 space-y-6 border-t border-white/10 pt-8 text-sm">
               <div>

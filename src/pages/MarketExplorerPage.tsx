@@ -15,6 +15,11 @@ import {
   TextInput,
   Tooltip,
 } from '@/src/components/ui';
+import {
+  AssetNameTransition,
+  FinancialNumber,
+  KineticHeading,
+} from '@/src/components/typography';
 
 interface MarketExplorerPageProps {
   market: MarketFeedState;
@@ -62,26 +67,30 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
     <div className="min-h-[100dvh] px-4 pb-16 pt-24 sm:px-8 sm:pt-28 lg:px-12 lg:pb-20 lg:pt-32">
       <div className="mx-auto max-w-[1440px]">
         <div className="pointer-events-auto flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-[11px] font-medium tracking-widest text-[#A855F7] sm:text-xs">
-              MARKET EXPLORER
-            </p>
-            <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-5xl">
-              Live Reference &amp; 3D Inspector
-            </h1>
-            <p className="mt-2 max-w-xl text-sm text-[#8D899E]">
-              {BUSINESS_CONFIG.policies.indicativeRateDisclaimer}
-            </p>
-          </div>
+          <KineticHeading
+            as="h1"
+            trigger="mount"
+            treatment="focus-depth"
+            eyebrow="MARKET EXPLORER"
+            eyebrowClassName="text-[11px] font-medium tracking-widest text-[#A855F7] sm:text-xs"
+            title="Live Reference & 3D Inspector"
+            titleClassName="mt-2 font-display text-3xl font-bold text-white sm:text-5xl"
+            subtitle={BUSINESS_CONFIG.policies.indicativeRateDisclaimer}
+            subtitleClassName="mt-2 max-w-xl text-sm text-[#8D899E]"
+          />
 
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-mono-tabular text-xs text-[#8D899E]">
               {market.spotSourceLabel}
               {market.isStale ? ' (Stale)' : ''} · Updated:{' '}
               <span className="text-white">
-                {market.status === 'loading'
-                  ? 'Fetching…'
-                  : formatTimestamp(market.fetchedAt)}
+                <FinancialNumber
+                  value={
+                    market.status === 'loading'
+                      ? 'Fetching…'
+                      : formatTimestamp(market.fetchedAt)
+                  }
+                />
               </span>
             </span>
             <Button
@@ -202,14 +211,22 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
 
                         <div className="text-right">
                           <p className="font-mono-tabular text-sm font-semibold text-white">
-                            {market.status === 'loading'
-                              ? '—'
-                              : formatCurrencyValue(entry?.priceUsd ?? null, 'USD')}
+                            <FinancialNumber
+                              value={
+                                market.status === 'loading'
+                                  ? '—'
+                                  : formatCurrencyValue(entry?.priceUsd ?? null, 'USD')
+                              }
+                            />
                           </p>
                           <p className="font-mono-tabular text-xs text-[#C084FC]">
-                            {market.status === 'loading'
-                              ? '—'
-                              : formatCurrencyValue(entry?.priceUsdt ?? null, 'USDT')}
+                            <FinancialNumber
+                              value={
+                                market.status === 'loading'
+                                  ? '—'
+                                  : formatCurrencyValue(entry?.priceUsdt ?? null, 'USDT')
+                              }
+                            />
                           </p>
                         </div>
                       </div>
@@ -288,14 +305,22 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                             <div className="text-xs text-[#8D899E]">{asset.name}</div>
                           </td>
                           <td className="px-4 py-4 font-mono-tabular text-white">
-                            {market.status === 'loading'
-                              ? '—'
-                              : formatCurrencyValue(entry?.priceUsd ?? null, 'USD')}
+                            <FinancialNumber
+                              value={
+                                market.status === 'loading'
+                                  ? '—'
+                                  : formatCurrencyValue(entry?.priceUsd ?? null, 'USD')
+                              }
+                            />
                           </td>
                           <td className="px-4 py-4 font-mono-tabular text-[#C084FC]">
-                            {market.status === 'loading'
-                              ? '—'
-                              : formatCurrencyValue(entry?.priceUsdt ?? null, 'USDT')}
+                            <FinancialNumber
+                              value={
+                                market.status === 'loading'
+                                  ? '—'
+                                  : formatCurrencyValue(entry?.priceUsdt ?? null, 'USDT')
+                              }
+                            />
                           </td>
                           <td className="px-4 py-4 font-mono-tabular">
                             {market.status === 'loading' ? (
@@ -306,7 +331,10 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                                   isPositive ? 'text-[#34D399]' : 'text-[#F59E0B]'
                                 }
                               >
-                                {isPositive ? '▲' : '▼'} {Math.abs(change).toFixed(2)}%
+                                <FinancialNumber
+                                  direction={isPositive ? 'up' : 'down'}
+                                  value={`${isPositive ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%`}
+                                />
                               </span>
                             ) : (
                               <span className="text-[#777484]">Unavailable</span>
@@ -351,7 +379,14 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                 <div>
                   <p className="text-xs text-[#A855F7]">3D Asset Spotlight</p>
                   <p className="mt-1 font-display text-2xl font-semibold text-white">
-                    {selectedAsset}
+                    <AssetNameTransition
+                      assetKey={selectedAsset}
+                      orderIndex={BUSINESS_CONFIG.cryptoAssets.findIndex(
+                        (a) => a.symbol === selectedAsset
+                      )}
+                    >
+                      {selectedAsset}
+                    </AssetNameTransition>
                   </p>
                 </div>
                 <Tooltip content="Reset orientation">

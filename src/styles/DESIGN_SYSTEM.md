@@ -25,3 +25,8 @@ ProwlX uses a single persistent full-viewport WebGL `<Canvas>` (`src/three/Unive
 - **Auto-Expanding & Bounded Textareas**: `Textarea` disables native browser resize grips (`resize: none`), grows fluidly between configured min/max heights via `scrollHeight` synchronization, uses `.prowlx-scrollbar` past max height, and offers an optional deliberate ProwlX drag bar + keyboard step control when manual sizing is desired.
 - **Static Guardrail**: Run `npm run guardrail:native-controls` to verify zero unapproved native `<select>`, `<option>`, `title=`, `<textarea>`, or raw dialog calls exist across `src/`.
 
+## 6. Kinetic Typography System (`src/components/typography/`)
+- **Shared Motion Grammar (`TYPOGRAPHY_TOKENS`)**: Differentiates expressive editorial headings (`editorial-mask`, `orbital-sweep`, `slab-shift`, `horizon-expand`, `focus-depth`) from functional interface and financial telemetry.
+- **Hero Spatial Architecture**: `HeroKineticHeadline` coordinates masked character/line reveals, desktop fine-pointer 3D perspective (`SpatialText`), native `Sora` variable-weight optical modulation, and deterministic scroll exit/restore depth (`ScrollText`) while preserving the approved `VALUE / NEVER / SLEEPS.` stack verbatim.
+- **Synchronized Asset & Financial Transitions**: `AssetNameTransition` updates selected cryptocurrency and gift card titles at `0ms` latency without blocking controls on rapid switching; `FinancialNumber` transitions tabular values strictly between confirmed figures with zero fabricated intermediate counting.
+

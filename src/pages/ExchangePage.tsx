@@ -14,6 +14,10 @@ import { useExperience } from '@/src/context/ExperienceContext';
 import { StageGestureSurface } from '@/src/components/common/StageGestureSurface';
 import { CryptoSymbol, ExchangeDirection, MarketFeedState } from '@/src/types';
 import { Tooltip } from '@/src/components/ui';
+import {
+  AnimatedLabel,
+  AssetNameTransition,
+} from '@/src/components/typography';
 
 interface ExchangePageProps {
   market: MarketFeedState;
@@ -103,11 +107,21 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
             className="flex min-h-[260px] flex-col justify-between sm:min-h-[300px] lg:col-span-5 lg:min-h-[600px]"
           >
             <div ref={headerRef} className="pointer-events-auto max-w-md">
-              <p className="text-[11px] font-medium tracking-widest text-[#A855F7] sm:text-xs">
+              <AnimatedLabel
+                trigger="mount"
+                direction="left"
+                className="text-[11px] font-medium tracking-widest text-[#A855F7] sm:text-xs"
+              >
                 CRYPTOCURRENCY EXCHANGE DESK
-              </p>
+              </AnimatedLabel>
               <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-5xl">
-                {selectedAsset} Direct Terminal
+                <AssetNameTransition
+                  assetKey={selectedAsset}
+                  orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+                >
+                  {selectedAsset}
+                </AssetNameTransition>{' '}
+                Direct Terminal
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-[#9A96AA] sm:mt-3">
                 Drag the 3D token to inspect it while preparing your NGN buy or
@@ -137,7 +151,13 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
                 </button>
               </Tooltip>
               <span className="px-2 font-mono-tabular text-white whitespace-nowrap">
-                {selectedAsset} · Drag to inspect
+                <AssetNameTransition
+                  assetKey={selectedAsset}
+                  orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+                >
+                  {selectedAsset}
+                </AssetNameTransition>{' '}
+                · Drag to inspect
               </span>
               <Tooltip content="Rotate right">
                 <button

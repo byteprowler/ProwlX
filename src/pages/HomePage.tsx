@@ -30,6 +30,14 @@ import { TransactionJourney } from '@/src/features/journey/TransactionJourney';
 import { CryptoSymbol, MarketFeedState } from '@/src/types';
 import { MOTION_TOKENS } from '@/src/animation/motionTokens';
 import { Tooltip } from '@/src/components/ui';
+import {
+  AnimatedLabel,
+  AssetNameTransition,
+  DirectionalText,
+  FinancialNumber,
+  HeroKineticHeadline,
+  KineticHeading,
+} from '@/src/components/typography';
 
 interface HomePageProps {
   market: MarketFeedState;
@@ -230,25 +238,15 @@ export const HomePage: React.FC<HomePageProps> = ({
       >
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center">
           <div className="relative max-w-5xl">
-            <motion.p
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: MOTION_TOKENS.ease.predator }}
+            <AnimatedLabel
+              trigger="mount"
+              direction="left"
               className="text-[11px] font-medium tracking-[0.18em] text-[#C084FC] sm:text-xs sm:tracking-[0.22em]"
             >
               CRYPTOCURRENCY &amp; DIGITAL GIFT CARDS · NGN SETTLEMENT
-            </motion.p>
+            </AnimatedLabel>
 
-            <h1
-              ref={headlineRef}
-              className="mt-3 font-display text-[clamp(2.85rem,13.5vw,8.4rem)] font-bold leading-[0.88] tracking-tight text-white drop-shadow-[0_6px_32px_rgba(3,3,5,0.88)] sm:mt-4 sm:text-[clamp(3.3rem,9.2vw,8.4rem)]"
-            >
-              <span className="block">VALUE</span>
-              <span className="block text-[#E8E8F0]">NEVER</span>
-              <span className="block bg-gradient-to-r from-[#C084FC] via-[#E8E8F0] to-[#D4AF37] bg-clip-text text-transparent">
-                SLEEPS.
-              </span>
-            </h1>
+            <HeroKineticHeadline ref={headlineRef} />
           </div>
         </div>
 
@@ -298,7 +296,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
                 className="group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-[#E8E8F0] px-6 py-3 text-sm font-semibold text-[#05040A] shadow-[0_12px_32px_rgba(0,0,0,0.45)] transition-all duration-200 hover:scale-[1.03] hover:bg-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05040A] whitespace-nowrap shrink-0 sm:px-7"
               >
-                <span>Explore Assets</span>
+                <span className="inline-block transition-transform duration-200 group-hover:translate-x-[1px]">
+                  Explore Assets
+                </span>
                 <ArrowDown
                   className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5 group-focus-visible:translate-y-0.5"
                   aria-hidden="true"
@@ -331,7 +331,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
                 className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#0B0A10]/90 px-5 py-3 text-sm font-medium text-white shadow-[0_12px_32px_rgba(0,0,0,0.45)] ring-1 ring-white/10 transition-all duration-200 hover:scale-[1.02] hover:bg-[#161322] hover:ring-[#D4AF37]/40 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05040A] whitespace-nowrap shrink-0 sm:px-6"
               >
-                <span>Gift Card Showroom</span>
+                <span className="inline-block transition-transform duration-200 group-hover:translate-x-[1px]">
+                  Gift Card Showroom
+                </span>
                 <ArrowUpRight
                   className="h-4 w-4 text-[#D4AF37] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
                   aria-hidden="true"
@@ -392,7 +394,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </button>
               </Tooltip>
               <span className="px-2 font-mono-tabular text-white whitespace-nowrap">
-                {selectedAsset} · Drag to inspect
+                <AssetNameTransition
+                  assetKey={selectedAsset}
+                  orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+                >
+                  {selectedAsset}
+                </AssetNameTransition>{' '}
+                · Drag to inspect
               </span>
               <Tooltip content="Rotate right">
                 <button
@@ -430,17 +438,31 @@ export const HomePage: React.FC<HomePageProps> = ({
 
           {/* Interactive Token Inspector Panel Right */}
           <div ref={tokensHeadingRef} className="pointer-events-auto lg:col-span-6">
-            <p className="text-xs font-medium tracking-widest text-[#A855F7]">
+            <AnimatedLabel
+              trigger="inView"
+              direction="left"
+              className="text-xs font-medium tracking-widest text-[#A855F7]"
+            >
               01 · INTERACTIVE CRYPTOCURRENCY GALLERY
-            </p>
+            </AnimatedLabel>
 
             <h2 className="mt-3 font-display text-4xl font-bold text-white sm:text-6xl">
-              {activeConfig.name}{' '}
-              <span className="text-[#D4AF37]">{activeConfig.symbol}</span>
+              <AssetNameTransition
+                assetKey={selectedAsset}
+                orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+              >
+                {activeConfig.name}{' '}
+                <span className="text-[#D4AF37]">{activeConfig.symbol}</span>
+              </AssetNameTransition>
             </h2>
 
             <p className="mt-4 max-w-xl text-base leading-relaxed text-[#C4C0D4]">
-              {activeConfig.description}
+              <AssetNameTransition
+                assetKey={`${selectedAsset}-desc`}
+                orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+              >
+                {activeConfig.description}
+              </AssetNameTransition>
             </p>
 
             <div className="mt-6 flex flex-wrap gap-2">
@@ -470,11 +492,15 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div>
                 <p className="text-xs text-[#9A96AA]">Indicative USD</p>
                 <p className="mt-1 font-mono-tabular text-xl font-semibold text-white">
-                  {market.status === 'ready' || market.status === 'stale'
-                    ? formatCurrencyValue(activeMarket?.priceUsd ?? null, 'USD')
-                    : market.status === 'loading'
-                      ? 'Loading…'
-                      : 'Unavailable'}
+                  <FinancialNumber
+                    value={
+                      market.status === 'ready' || market.status === 'stale'
+                        ? formatCurrencyValue(activeMarket?.priceUsd ?? null, 'USD')
+                        : market.status === 'loading'
+                          ? 'Loading…'
+                          : 'Unavailable'
+                    }
+                  />
                 </p>
               </div>
               <div>
@@ -488,19 +514,36 @@ export const HomePage: React.FC<HomePageProps> = ({
                       : 'text-[#C084FC]'
                   }`}
                 >
-                  {market.status === 'loading'
-                    ? 'Loading…'
-                    : typeof activeMarket?.change24h === 'number'
-                      ? `${activeMarket.change24h >= 0 ? '▲' : '▼'} ${Math.abs(
-                          activeMarket.change24h
-                        ).toFixed(2)}%`
-                      : 'Unavailable'}
+                  <FinancialNumber
+                    direction={
+                      typeof activeMarket?.change24h === 'number'
+                        ? activeMarket.change24h >= 0
+                          ? 'up'
+                          : 'down'
+                        : 'neutral'
+                    }
+                    value={
+                      market.status === 'loading'
+                        ? 'Loading…'
+                        : typeof activeMarket?.change24h === 'number'
+                          ? `${activeMarket.change24h >= 0 ? '▲' : '▼'} ${Math.abs(
+                              activeMarket.change24h
+                            ).toFixed(2)}%`
+                          : 'Unavailable'
+                    }
+                  />
                 </p>
               </div>
               <div className="col-span-2 sm:col-span-1">
                 <p className="text-xs text-[#9A96AA]">Supported Rails</p>
                 <p className="mt-1 font-mono-tabular text-sm font-medium text-[#D4AF37]">
-                  {activeNetworks.map((n) => n.shortLabel).join(' · ')}
+                  <AssetNameTransition
+                    assetKey={`${selectedAsset}-rails`}
+                    orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+                    axis="x"
+                  >
+                    {activeNetworks.map((n) => n.shortLabel).join(' · ')}
+                  </AssetNameTransition>
                 </p>
               </div>
             </div>
@@ -516,7 +559,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
                 className="group inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#7C3AED] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#6D28D9]"
               >
-                <span>Sell {selectedAsset}</span>
+                <DirectionalText text={`Sell ${selectedAsset}`} />
                 <ArrowRight
                   className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"
@@ -533,7 +576,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
                 className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#0B0A10]/85 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-white/15"
               >
-                <span>Buy {selectedAsset}</span>
+                <DirectionalText text={`Buy ${selectedAsset}`} />
               </MagneticButton>
             </div>
           </div>
@@ -555,16 +598,16 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="min-h-[210px] sm:min-h-[240px] lg:col-span-5 flex flex-col justify-end"
           >
             <div ref={exchangeHeadingRef} className="pointer-events-auto max-w-sm">
-              <p className="text-xs font-medium tracking-widest text-[#D4AF37]">
-                02 · DIRECT NGN QUOTE TERMINAL
-              </p>
-              <h2 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
-                Connected directly to your selected 3D asset.
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#9A96AA]">
-                Switch assets or Buy/Sell direction in the terminal to transform
-                the live sculpture beside it.
-              </p>
+              <KineticHeading
+                treatment="orbital-sweep"
+                scrollDrift
+                eyebrow="02 · DIRECT NGN QUOTE TERMINAL"
+                eyebrowClassName="text-xs font-medium tracking-widest text-[#D4AF37]"
+                title="Connected directly to your selected 3D asset."
+                titleClassName="mt-2 font-display text-3xl font-bold text-white sm:text-4xl"
+                subtitle="Switch assets or Buy/Sell direction in the terminal to transform the live sculpture beside it."
+                subtitleClassName="mt-3 text-sm leading-relaxed text-[#9A96AA]"
+              />
             </div>
           </StageGestureSurface>
 
@@ -589,18 +632,15 @@ export const HomePage: React.FC<HomePageProps> = ({
             className="min-h-[260px] sm:min-h-[320px] lg:col-span-6 flex flex-col justify-end"
           >
             <div ref={giftcardsHeadingRef} className="pointer-events-auto max-w-md space-y-4">
-              <div>
-                <p className="text-xs font-medium tracking-widest text-[#C084FC]">
-                  03 · 3D GIFT CARD SHOWROOM
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-bold text-white sm:text-5xl">
-                  Brand-authentic digital cards.
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-[#9A96AA]">
-                  Select any card in the curved exhibition to step it forward,
-                  drag to inspect finishes, or flip to view regional terms.
-                </p>
-              </div>
+              <KineticHeading
+                treatment="slab-shift"
+                eyebrow="03 · 3D GIFT CARD SHOWROOM"
+                eyebrowClassName="text-xs font-medium tracking-widest text-[#C084FC]"
+                title="Brand-authentic digital cards."
+                titleClassName="mt-2 font-display text-3xl font-bold text-white sm:text-5xl"
+                subtitle="Select any card in the curved exhibition to step it forward, drag to inspect finishes, or flip to view regional terms."
+                subtitleClassName="mt-3 text-sm leading-relaxed text-[#9A96AA]"
+              />
 
               <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0]">
                 <button
@@ -627,7 +667,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap"
                 >
                   <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{cardFlipped ? 'Front' : 'Flip'}</span>
+                  <DirectionalText text={cardFlipped ? 'Front' : 'Flip'} />
                 </button>
                 <Tooltip content="Rotate right">
                   <button
@@ -677,12 +717,13 @@ export const HomePage: React.FC<HomePageProps> = ({
         className="scroll-mt-24 relative px-4 py-20 sm:px-8 sm:py-28 lg:px-12"
       >
         <div className="pointer-events-auto mx-auto max-w-[1440px] text-center">
-          <p className="text-xs font-medium tracking-[0.24em] text-[#D4AF37]">
-            PROWLX OPERATOR DESK
-          </p>
-          <h2 className="mx-auto mt-4 max-w-4xl font-display text-3xl font-bold tracking-tight text-white sm:text-6xl text-balance">
-            Ready to exchange crypto or acquire a digital gift card?
-          </h2>
+          <KineticHeading
+            treatment="focus-depth"
+            eyebrow="PROWLX OPERATOR DESK"
+            eyebrowClassName="text-xs font-medium tracking-[0.24em] text-[#D4AF37]"
+            title="Ready to exchange crypto or acquire a digital gift card?"
+            titleClassName="mx-auto mt-4 max-w-4xl font-display text-3xl font-bold tracking-tight text-white sm:text-6xl text-balance"
+          />
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <MagneticLink
               to="/exchange"

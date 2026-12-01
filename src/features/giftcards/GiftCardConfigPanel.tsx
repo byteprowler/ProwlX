@@ -27,6 +27,10 @@ import {
   TextInput,
   Tooltip,
 } from '@/src/components/ui';
+import {
+  AssetNameTransition,
+  DirectionalText,
+} from '@/src/components/typography';
 
 export const GiftCardConfigPanel: React.FC = () => {
   const {
@@ -157,7 +161,7 @@ export const GiftCardConfigPanel: React.FC = () => {
             onClick={() => setCardFlipped((prev) => !prev)}
             leftIcon={<FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            {cardFlipped ? 'View Front' : 'Flip Card'}
+            <DirectionalText text={cardFlipped ? 'View Front' : 'Flip Card'} />
           </Button>
           <Tooltip content="Reset orientation">
             <Button
@@ -174,10 +178,30 @@ export const GiftCardConfigPanel: React.FC = () => {
       {/* Product Headline */}
       <div className="mt-5">
         <h2 className="font-display text-2xl font-semibold text-white">
-          {selectedCard.name}
+          <AssetNameTransition
+            assetKey={selectedCard.id}
+            orderIndex={cards.findIndex((c) => c.id === selectedCard.id)}
+          >
+            {selectedCard.name}
+          </AssetNameTransition>
         </h2>
-        <p className="mt-1 text-sm text-[#8D899E]">{selectedCard.tagline}</p>
-        <p className="mt-1 text-xs text-[#D4AF37]">{selectedCard.availabilityNote}</p>
+        <p className="mt-1 text-sm text-[#8D899E]">
+          <AssetNameTransition
+            assetKey={`${selectedCard.id}-tagline`}
+            orderIndex={cards.findIndex((c) => c.id === selectedCard.id)}
+          >
+            {selectedCard.tagline}
+          </AssetNameTransition>
+        </p>
+        <p className="mt-1 text-xs text-[#D4AF37]">
+          <AssetNameTransition
+            assetKey={`${selectedCard.id}-avail`}
+            orderIndex={cards.findIndex((c) => c.id === selectedCard.id)}
+            axis="x"
+          >
+            {selectedCard.availabilityNote}
+          </AssetNameTransition>
+        </p>
       </div>
 
       <form onSubmit={handleRequestPurchase} className="mt-6 space-y-5">

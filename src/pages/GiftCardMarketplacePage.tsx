@@ -16,6 +16,11 @@ import { GiftCardConfigPanel } from '@/src/features/giftcards/GiftCardConfigPane
 import { StageGestureSurface } from '@/src/components/common/StageGestureSurface';
 import { GiftCardCategory } from '@/src/types';
 import { SegmentedControl, Tooltip } from '@/src/components/ui';
+import {
+  AssetNameTransition,
+  DirectionalText,
+  KineticHeading,
+} from '@/src/components/typography';
 
 const CATEGORIES: Array<{ value: 'all' | GiftCardCategory; label: string }> = [
   { value: 'all', label: 'All Editions' },
@@ -133,14 +138,15 @@ export const GiftCardMarketplacePage: React.FC = () => {
           ref={headerRef}
           className="pointer-events-auto flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
         >
-          <div>
-            <p className="text-[11px] font-medium tracking-widest text-[#D4AF37] sm:text-xs">
-              3D GIFT CARD SHOWROOM
-            </p>
-            <h1 className="mt-1.5 font-display text-3xl font-bold text-white sm:mt-2 sm:text-5xl">
-              Digital Card Exhibition
-            </h1>
-          </div>
+          <KineticHeading
+            as="h1"
+            trigger="mount"
+            treatment="editorial-mask"
+            eyebrow="3D GIFT CARD SHOWROOM"
+            eyebrowClassName="text-[11px] font-medium tracking-widest text-[#D4AF37] sm:text-xs"
+            title="Digital Card Exhibition"
+            titleClassName="mt-1.5 font-display text-3xl font-bold text-white sm:mt-2 sm:text-5xl"
+          />
 
           <SegmentedControl<'all' | GiftCardCategory>
             value={category}
@@ -173,7 +179,13 @@ export const GiftCardMarketplacePage: React.FC = () => {
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
               <span className="px-2 font-mono-tabular text-white">
-                {selectedCard.brand} · Drag to rotate
+                <AssetNameTransition
+                  assetKey={selectedCard.id}
+                  orderIndex={filtered.findIndex((c) => c.id === selectedCard.id)}
+                >
+                  {selectedCard.brand}
+                </AssetNameTransition>{' '}
+                · Drag to rotate
               </span>
               <button
                 type="button"
@@ -292,7 +304,7 @@ export const GiftCardMarketplacePage: React.FC = () => {
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap"
                 >
                   <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{cardFlipped ? 'Front' : 'Flip'}</span>
+                  <DirectionalText text={cardFlipped ? 'Front' : 'Flip'} />
                 </button>
                 <button
                   type="button"
@@ -353,7 +365,12 @@ export const GiftCardMarketplacePage: React.FC = () => {
                   {selectedCard.denominations[selectedCard.denominations.length - 1]}
                 </p>
                 <p className="truncate font-display text-sm font-semibold text-white">
-                  {selectedCard.name}
+                  <AssetNameTransition
+                    assetKey={selectedCard.id}
+                    orderIndex={filtered.findIndex((c) => c.id === selectedCard.id)}
+                  >
+                    {selectedCard.name}
+                  </AssetNameTransition>
                 </p>
               </div>
               <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#E8E8F0] px-4 py-2 text-xs font-semibold text-[#05040A] shrink-0 whitespace-nowrap">

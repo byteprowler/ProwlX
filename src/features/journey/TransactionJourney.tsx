@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
+import { KineticHeading } from '@/src/components/typography';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -63,12 +64,13 @@ export const TransactionJourney: React.FC = () => {
   return (
     <div ref={sectionRef} className="pointer-events-auto">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="text-xs font-medium text-[#A855F7]">Settlement Protocol</p>
-          <h2 className="mt-2 font-display text-3xl font-semibold text-white sm:text-5xl text-balance">
-            Direct human execution, zero custodial lock-in.
-          </h2>
-        </div>
+        <KineticHeading
+          treatment="horizon-expand"
+          eyebrow="Settlement Protocol"
+          eyebrowClassName="text-xs font-medium text-[#A855F7]"
+          title="Direct human execution, zero custodial lock-in."
+          titleClassName="mt-2 font-display text-3xl font-semibold text-white sm:text-5xl text-balance"
+        />
         <p className="max-w-md text-sm leading-relaxed text-[#8D899E]">
           Every transaction moves through four explicit checkpoints directly with
           the operator.
@@ -86,22 +88,29 @@ export const TransactionJourney: React.FC = () => {
       <div className="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
         {STAGES.map((item, idx) => {
           const active = reducedMotion || idx <= activeIdx;
+          const isCurrent = idx === activeIdx;
           return (
             <button
               key={item.index}
               type="button"
               onClick={() => setActiveIdx(idx)}
-              className="group text-left transition-opacity duration-300"
+              className="group text-left transition-all duration-300"
               style={{ opacity: active ? 1 : 0.45 }}
             >
               <span
-                className={`font-mono-tabular text-xs font-semibold ${
-                  idx === activeIdx ? 'text-[#D4AF37]' : 'text-[#A855F7]'
+                className={`inline-block font-mono-tabular text-xs font-semibold transition-transform duration-300 ${
+                  isCurrent
+                    ? 'translate-x-0.5 text-[#D4AF37]'
+                    : 'text-[#A855F7]'
                 }`}
               >
                 {item.index}
               </span>
-              <h3 className="mt-2 font-display text-2xl font-semibold text-white">
+              <h3
+                className={`mt-2 font-display text-2xl font-semibold transition-all duration-300 ${
+                  isCurrent ? 'text-white translate-x-0.5' : 'text-[#E8E8F0]'
+                }`}
+              >
                 {item.title}
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#8D899E]">
