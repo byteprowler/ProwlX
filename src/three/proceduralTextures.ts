@@ -219,14 +219,95 @@ function drawRadialGuillocheDetail(
   ctx.restore();
 }
 
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function drawMedallionBaseColor(
+  ctx: CanvasRenderingContext2D,
+  symbol: VisualTokenSymbol,
+  size: number,
+  includeProceduralEmblem: boolean
+) {
+  const s = size / 1024;
+  const cx = size * 0.5;
+  const cy = size * 0.5;
+
+  if (symbol === 'BTC') {
+    const grad = ctx.createRadialGradient(380 * s, 320 * s, 40 * s, cx, cy, 512 * s);
+    grad.addColorStop(0, '#FFB542');
+    grad.addColorStop(0.58, '#F7931A');
+    grad.addColorStop(1, '#B86206');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    if (includeProceduralEmblem) drawCoinEmblemShape(ctx, 'BTC', size, 'color');
+  } else if (symbol === 'USDT') {
+    const grad = ctx.createRadialGradient(420 * s, 360 * s, 40 * s, cx, cy, 512 * s);
+    grad.addColorStop(0, '#2FC397');
+    grad.addColorStop(0.6, '#26A17B');
+    grad.addColorStop(1, '#176D52');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    if (includeProceduralEmblem) drawCoinEmblemShape(ctx, 'USDT', size, 'color');
+  } else if (symbol === 'USDC') {
+    const grad = ctx.createRadialGradient(400 * s, 340 * s, 40 * s, cx, cy, 512 * s);
+    grad.addColorStop(0, '#3B8CE6');
+    grad.addColorStop(0.6, '#2775CA');
+    grad.addColorStop(1, '#164E8E');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    if (includeProceduralEmblem) drawCoinEmblemShape(ctx, 'USDC', size, 'color');
+  } else if (symbol === 'BNB') {
+    const grad = ctx.createRadialGradient(420 * s, 340 * s, 40 * s, cx, cy, 512 * s);
+    grad.addColorStop(0, '#FAD05A');
+    grad.addColorStop(0.65, '#F3BA2F');
+    grad.addColorStop(1, '#BE860F');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    if (includeProceduralEmblem) drawCoinEmblemShape(ctx, 'BNB', size, 'color');
+  } else if (symbol === 'SOL') {
+    const grad = ctx.createLinearGradient(120 * s, 880 * s, 900 * s, 140 * s);
+    grad.addColorStop(0, '#DC1FFF');
+    grad.addColorStop(0.5, '#03E1FF');
+    grad.addColorStop(1, '#00FFA3');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  } else if (symbol === 'TRX') {
+    const grad = ctx.createRadialGradient(400 * s, 340 * s, 40 * s, cx, cy, 512 * s);
+    grad.addColorStop(0, '#F62244');
+    grad.addColorStop(0.65, '#EB0029');
+    grad.addColorStop(1, '#9E001B');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    if (includeProceduralEmblem) drawCoinEmblemShape(ctx, 'TRX', size, 'color');
+  } else if (symbol === 'XRP') {
+    const grad = ctx.createRadialGradient(420 * s, 340 * s, 40 * s, cx, cy, 512 * s);
+    grad.addColorStop(0, '#222530');
+    grad.addColorStop(1, '#08090D');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    if (includeProceduralEmblem) drawCoinEmblemShape(ctx, 'XRP', size, 'color');
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, '#D4D9E6');
+    grad.addColorStop(0.5, '#8A91A4');
+    grad.addColorStop(1, '#3E4352');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+}
+
 function buildCoinDataMaps(
   symbol: VisualTokenSymbol,
   detailSize: number,
-  anisotropy: number
+  anisotropy: number,
+  hasRasterArtwork: boolean
 ): {
   bumpMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
   metalnessMap: THREE.CanvasTexture;
+  applyArtworkMask: (img: HTMLImageElement, cropRadiusRatio: number, fallbackBgHex: string) => void;
 } {
   const s = detailSize / 512;
   const cx = detailSize * 0.5;
@@ -247,7 +328,7 @@ function buildCoinDataMaps(
     bCtx.beginPath();
     bCtx.arc(cx, cy, 212 * s, 0, Math.PI * 2);
     bCtx.stroke();
-  } else if (symbol !== 'ETH') {
+  } else if (symbol !== 'ETH' && !hasRasterArtwork) {
     bCtx.save();
     bCtx.shadowColor = '#282828';
     bCtx.shadowBlur = 5 * s;
@@ -273,7 +354,7 @@ function buildCoinDataMaps(
   rCtx.arc(cx, cy, 242 * s, 0, Math.PI * 2);
   rCtx.stroke();
 
-  if (symbol !== 'ETH' && symbol !== 'SOL') {
+  if (symbol !== 'ETH' && symbol !== 'SOL' && !hasRasterArtwork) {
     drawCoinEmblemShape(rCtx, symbol, detailSize, 'mask', '#565656');
   }
 
@@ -285,9 +366,11 @@ function buildCoinDataMaps(
 
   if (symbol === 'BTC' || symbol === 'BNB') {
     // Bullion gold brushed field + bright white/pearl satin emblem + mirror-gold rim
-    mCtx.fillStyle = '#C8C8C8';
+    mCtx.fillStyle = '#C6C6C6';
     mCtx.fillRect(0, 0, detailSize, detailSize);
-    drawCoinEmblemShape(mCtx, symbol, detailSize, 'mask', '#424242');
+    if (!hasRasterArtwork) {
+      drawCoinEmblemShape(mCtx, symbol, detailSize, 'mask', '#424242');
+    }
     mCtx.strokeStyle = '#EBEBEB';
     mCtx.lineWidth = 18 * s;
     mCtx.beginPath();
@@ -297,7 +380,9 @@ function buildCoinDataMaps(
     // Cloisonne enamel core + gleaming metallic platinum emblem & collar
     mCtx.fillStyle = '#2A2A2A';
     mCtx.fillRect(0, 0, detailSize, detailSize);
-    drawCoinEmblemShape(mCtx, symbol, detailSize, 'mask', '#DFDFDF');
+    if (!hasRasterArtwork) {
+      drawCoinEmblemShape(mCtx, symbol, detailSize, 'mask', '#DFDFDF');
+    }
     mCtx.strokeStyle = '#E8E8E8';
     mCtx.lineWidth = 18 * s;
     mCtx.beginPath();
@@ -307,7 +392,9 @@ function buildCoinDataMaps(
     // Anodized dark titanium field + mirror chrome emblem
     mCtx.fillStyle = '#6A6A6A';
     mCtx.fillRect(0, 0, detailSize, detailSize);
-    drawCoinEmblemShape(mCtx, symbol, detailSize, 'mask', '#EBEBEB');
+    if (!hasRasterArtwork) {
+      drawCoinEmblemShape(mCtx, symbol, detailSize, 'mask', '#EBEBEB');
+    }
     mCtx.strokeStyle = '#DEDEDE';
     mCtx.lineWidth = 18 * s;
     mCtx.beginPath();
@@ -326,10 +413,78 @@ function buildCoinDataMaps(
     return tex;
   };
 
+  const bumpMap = configureDataTex(bumpCanvas);
+  const roughnessMap = configureDataTex(roughCanvas);
+  const metalnessMap = configureDataTex(metalCanvas);
+
+  const applyArtworkMask = (
+    img: HTMLImageElement,
+    cropRadiusRatio: number,
+    fallbackBgHex: string
+  ) => {
+    const sampleCanvas = document.createElement('canvas');
+    sampleCanvas.width = detailSize;
+    sampleCanvas.height = detailSize;
+    const sCtx = sampleCanvas.getContext('2d')!;
+    sCtx.fillStyle = fallbackBgHex;
+    sCtx.fillRect(0, 0, detailSize, detailSize);
+
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const radiusPx = side * cropRadiusRatio;
+    const sx = img.naturalWidth * 0.5 - radiusPx;
+    const sy = img.naturalHeight * 0.5 - radiusPx;
+    const sw = radiusPx * 2;
+    const sh = radiusPx * 2;
+    sCtx.imageSmoothingEnabled = true;
+    sCtx.imageSmoothingQuality = 'high';
+    sCtx.drawImage(img, sx, sy, sw, sh, 0, 0, detailSize, detailSize);
+
+    const src = sCtx.getImageData(0, 0, detailSize, detailSize).data;
+    const bImg = bCtx.getImageData(0, 0, detailSize, detailSize);
+    const rImg = rCtx.getImageData(0, 0, detailSize, detailSize);
+    const mImg = mCtx.getImageData(0, 0, detailSize, detailSize);
+
+    // Keep white/platinum emblems crisp in nocturnal studio lighting while giving crisp bump & specular contrast
+    const targetBump = 232;
+    const targetRough = 84;
+    const targetMetal = symbol === 'BTC' ? 46 : symbol === 'USDC' ? 64 : 140;
+    const maxRadiusSq = Math.pow(226 * s, 2);
+
+    for (let y = 0; y < detailSize; y++) {
+      const dy = y - cy;
+      for (let x = 0; x < detailSize; x++) {
+        const dx = x - cx;
+        if (dx * dx + dy * dy > maxRadiusSq) continue;
+
+        const idx = (y * detailSize + x) * 4;
+        const minRgb = Math.min(src[idx], src[idx + 1], src[idx + 2]) / 255;
+        const mask = smoothstep(0.32, 0.78, minRgb);
+        if (mask <= 0.001) continue;
+
+        const inv = 1 - mask;
+        const bv = Math.round(bImg.data[idx] * inv + targetBump * mask);
+        const rv = Math.round(rImg.data[idx] * inv + targetRough * mask);
+        const mv = Math.round(mImg.data[idx] * inv + targetMetal * mask);
+
+        bImg.data[idx] = bImg.data[idx + 1] = bImg.data[idx + 2] = bv;
+        rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rv;
+        mImg.data[idx] = mImg.data[idx + 1] = mImg.data[idx + 2] = mv;
+      }
+    }
+
+    bCtx.putImageData(bImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
+    mCtx.putImageData(mImg, 0, 0);
+    bumpMap.needsUpdate = true;
+    roughnessMap.needsUpdate = true;
+    metalnessMap.needsUpdate = true;
+  };
+
   return {
-    bumpMap: configureDataTex(bumpCanvas),
-    roughnessMap: configureDataTex(roughCanvas),
-    metalnessMap: configureDataTex(metalCanvas),
+    bumpMap,
+    roughnessMap,
+    metalnessMap,
+    applyArtworkMask,
   };
 }
 
@@ -355,69 +510,9 @@ export function getCachedCoinTextureSet(
   const cx = size * 0.5;
   const cy = size * 0.5;
   const def = CRYPTO_VISUAL_ASSETS[symbol];
+  const hasRasterArtwork = Boolean(def.cropRadiusRatio);
 
-  if (symbol === 'BTC') {
-    const grad = ctx.createRadialGradient(380 * s, 320 * s, 40 * s, cx, cy, 512 * s);
-    grad.addColorStop(0, '#FFB542');
-    grad.addColorStop(0.58, '#F7931A');
-    grad.addColorStop(1, '#B86206');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    drawCoinEmblemShape(ctx, 'BTC', size, 'color');
-  } else if (symbol === 'USDT') {
-    const grad = ctx.createRadialGradient(420 * s, 360 * s, 40 * s, cx, cy, 512 * s);
-    grad.addColorStop(0, '#2FC397');
-    grad.addColorStop(0.6, '#26A17B');
-    grad.addColorStop(1, '#176D52');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    drawCoinEmblemShape(ctx, 'USDT', size, 'color');
-  } else if (symbol === 'USDC') {
-    const grad = ctx.createRadialGradient(400 * s, 340 * s, 40 * s, cx, cy, 512 * s);
-    grad.addColorStop(0, '#3B8CE6');
-    grad.addColorStop(0.6, '#2775CA');
-    grad.addColorStop(1, '#164E8E');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    drawCoinEmblemShape(ctx, 'USDC', size, 'color');
-  } else if (symbol === 'BNB') {
-    const grad = ctx.createRadialGradient(420 * s, 340 * s, 40 * s, cx, cy, 512 * s);
-    grad.addColorStop(0, '#FAD05A');
-    grad.addColorStop(0.65, '#F3BA2F');
-    grad.addColorStop(1, '#BE860F');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    drawCoinEmblemShape(ctx, 'BNB', size, 'color');
-  } else if (symbol === 'SOL') {
-    const grad = ctx.createLinearGradient(120 * s, 880 * s, 900 * s, 140 * s);
-    grad.addColorStop(0, '#DC1FFF');
-    grad.addColorStop(0.5, '#03E1FF');
-    grad.addColorStop(1, '#00FFA3');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-  } else if (symbol === 'TRX') {
-    const grad = ctx.createRadialGradient(400 * s, 340 * s, 40 * s, cx, cy, 512 * s);
-    grad.addColorStop(0, '#F62244');
-    grad.addColorStop(0.65, '#EB0029');
-    grad.addColorStop(1, '#9E001B');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    drawCoinEmblemShape(ctx, 'TRX', size, 'color');
-  } else if (symbol === 'XRP') {
-    const grad = ctx.createRadialGradient(420 * s, 340 * s, 40 * s, cx, cy, 512 * s);
-    grad.addColorStop(0, '#222530');
-    grad.addColorStop(1, '#08090D');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    drawCoinEmblemShape(ctx, 'XRP', size, 'color');
-  } else {
-    const grad = ctx.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, '#D4D9E6');
-    grad.addColorStop(0.5, '#8A91A4');
-    grad.addColorStop(1, '#3E4352');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-  }
+  drawMedallionBaseColor(ctx, symbol, size, !hasRasterArtwork);
 
   // Subtle concentric metallic sheen overlay on medallion faces
   if (symbol !== 'ETH') {
@@ -441,6 +536,13 @@ export function getCachedCoinTextureSet(
   faceMap.anisotropy = anisotropy;
   faceMap.needsUpdate = true;
 
+  const dataMaps = buildCoinDataMaps(
+    symbol,
+    tierConfig.detailMapSize,
+    anisotropy,
+    hasRasterArtwork
+  );
+
   if (def.cropRadiusRatio && typeof Image !== 'undefined') {
     const img = new Image();
     img.src = def.frontArtworkPath;
@@ -451,6 +553,9 @@ export function getCachedCoinTextureSet(
       const sy = img.naturalHeight * 0.5 - radiusPx;
       const sw = radiusPx * 2;
       const sh = radiusPx * 2;
+
+      // Repaint clean base gradient behind cropped artwork so transparent edges never reveal placeholders
+      drawMedallionBaseColor(ctx, symbol, size, false);
 
       ctx.save();
       ctx.beginPath();
@@ -475,13 +580,15 @@ export function getCachedCoinTextureSet(
       ctx.restore();
 
       faceMap.needsUpdate = true;
+      dataMaps.applyArtworkMask(img, def.cropRadiusRatio!, def.material.primaryColor);
     };
   }
 
-  const dataMaps = buildCoinDataMaps(symbol, tierConfig.detailMapSize, anisotropy);
   const set: CoinTextureSet = {
     faceMap,
-    ...dataMaps,
+    bumpMap: dataMaps.bumpMap,
+    roughnessMap: dataMaps.roughnessMap,
+    metalnessMap: dataMaps.metalnessMap,
   };
   coinTextureCache.set(key, set);
   return set;
