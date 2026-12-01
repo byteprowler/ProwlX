@@ -15,12 +15,13 @@ import { useExperience } from '@/src/context/ExperienceContext';
 import { GiftCardConfigPanel } from '@/src/features/giftcards/GiftCardConfigPanel';
 import { StageGestureSurface } from '@/src/components/common/StageGestureSurface';
 import { GiftCardCategory } from '@/src/types';
+import { SegmentedControl, Tooltip } from '@/src/components/ui';
 
-const CATEGORIES: Array<{ id: 'all' | GiftCardCategory; label: string }> = [
-  { id: 'all', label: 'All Editions' },
-  { id: 'tech', label: 'Tech & Apps' },
-  { id: 'gaming', label: 'Gaming' },
-  { id: 'commerce', label: 'Shopping' },
+const CATEGORIES: Array<{ value: 'all' | GiftCardCategory; label: string }> = [
+  { value: 'all', label: 'All Editions' },
+  { value: 'tech', label: 'Tech & Apps' },
+  { value: 'gaming', label: 'Gaming' },
+  { value: 'commerce', label: 'Shopping' },
 ];
 
 function toViewportNdcRect(rect: DOMRect) {
@@ -141,29 +142,16 @@ export const GiftCardMarketplacePage: React.FC = () => {
             </h1>
           </div>
 
-          <div
-            role="group"
-            aria-label="Filter gift cards by category"
-            className="flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar rounded-full bg-[#0B0A10]/88 p-1.5 self-start"
-          >
-            {CATEGORIES.map((item) => {
-              const active = category === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleCategoryChange(item.id)}
-                  className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 sm:px-4 ${
-                    active
-                      ? 'bg-[#7C3AED] text-white'
-                      : 'text-[#9A96AA] hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl<'all' | GiftCardCategory>
+            value={category}
+            onChange={handleCategoryChange}
+            options={CATEGORIES}
+            ariaLabel="Filter gift cards by category"
+            tone="violet"
+            layoutId="giftcard-category-pill"
+            size="sm"
+            className="self-start"
+          />
         </div>
 
         {/* Desktop 2-Column Showroom (Preserved Layout) */}
@@ -174,9 +162,10 @@ export const GiftCardMarketplacePage: React.FC = () => {
             ariaLabel="Interactive 3D gift card exhibition stage"
             className="flex min-h-[540px] flex-col justify-end lg:col-span-6"
           >
-            <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 self-start rounded-full bg-[#0B0A10]/86 px-2.5 py-1.5 text-xs text-[#A09CB0]">
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 self-start rounded-full bg-[#0B0A10]/86 px-2.5 py-1.5 text-xs text-[#A09CB0] ring-1 ring-white/5">
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => cycleCard(-1)}
                 aria-label="Previous gift card"
                 className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
@@ -188,48 +177,57 @@ export const GiftCardMarketplacePage: React.FC = () => {
               </span>
               <button
                 type="button"
+                data-cursor="cta"
                 onClick={() => cycleCard(1)}
                 aria-label="Next gift card"
                 className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={() => nudgeCardRotation(-0.65)}
-                aria-label="Rotate gift card left"
-                title="Rotate left"
-                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => nudgeCardRotation(0.65)}
-                aria-label="Rotate gift card right"
-                title="Rotate right"
-                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-              >
-                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setCardFlipped((prev) => !prev)}
-                aria-label={cardFlipped ? 'Show card front' : 'Flip card to back'}
-                title={cardFlipped ? 'View Front' : 'Flip Card'}
-                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-              >
-                <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => resetCardOrientation()}
-                aria-label="Reset card orientation"
-                title="Reset orientation"
-                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content="Rotate left">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => nudgeCardRotation(-0.65)}
+                  aria-label="Rotate gift card left"
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
+              <Tooltip content="Rotate right">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => nudgeCardRotation(0.65)}
+                  aria-label="Rotate gift card right"
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                >
+                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
+              <Tooltip content={cardFlipped ? 'View Front' : 'Flip Card'}>
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => setCardFlipped((prev) => !prev)}
+                  aria-label={cardFlipped ? 'Show card front' : 'Flip card to back'}
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                >
+                  <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
+              <Tooltip content="Reset orientation">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => resetCardOrientation()}
+                  aria-label="Reset card orientation"
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
             </div>
           </StageGestureSurface>
 
@@ -380,7 +378,7 @@ export const GiftCardMarketplacePage: React.FC = () => {
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
-              <div className="overflow-y-auto overscroll-contain p-2 sm:p-4">
+              <div className="prowlx-scrollbar overflow-y-auto overscroll-contain p-2 sm:p-4">
                 <GiftCardConfigPanel />
               </div>
             </div>

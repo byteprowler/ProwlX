@@ -8,11 +8,27 @@ import {
   formatTimestamp,
 } from '@/src/services/marketData';
 import { MarketFeedState } from '@/src/types';
+import {
+  Button,
+  EmptyState,
+  SegmentedControl,
+  TextInput,
+  Tooltip,
+} from '@/src/components/ui';
 
 interface MarketExplorerPageProps {
   market: MarketFeedState;
   onRefresh: () => void;
 }
+
+const MARKET_CATEGORIES: Array<{
+  value: 'all' | 'layer1' | 'stablecoin';
+  label: string;
+}> = [
+  { value: 'all', label: 'All' },
+  { value: 'layer1', label: 'Layer 1' },
+  { value: 'stablecoin', label: 'Stablecoins' },
+];
 
 export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
   market,
@@ -68,19 +84,19 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                   : formatTimestamp(market.fetchedAt)}
               </span>
             </span>
-            <button
-              type="button"
-              data-cursor="cta"
-              data-cursor-label="Refresh"
+            <Button
+              variant="secondary"
+              cursorLabel="Refresh"
               onClick={onRefresh}
-              className="group inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#0B0A10]/90 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-white/15"
+              leftIcon={
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${market.status === 'loading' ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+              }
             >
-              <RefreshCw
-                className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-45"
-                aria-hidden="true"
-              />
-              <span>Refresh</span>
-            </button>
+              Refresh
+            </Button>
           </div>
         </div>
 
@@ -88,47 +104,30 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
           {/* Left 8 Columns: Searchable Spot Market Feed Table (Desktop) + Card List (Mobile) */}
           <div className="pointer-events-auto lg:col-span-8">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:max-w-xs">
-                <Search
-                  className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#777484]"
-                  aria-hidden="true"
-                />
-                <input
+              <div className="w-full sm:max-w-xs">
+                <TextInput
                   type="search"
+                  rounded="full"
+                  leadingIcon={<Search className="h-4 w-4" />}
+                  clearable
+                  onClear={() => setQuery('')}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Filter asset..."
                   aria-label="Search cryptocurrency assets"
-                  className="min-h-[44px] w-full rounded-full bg-[#0B0A10]/90 pl-10 pr-4 text-sm text-white placeholder:text-[#777484] focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
                 />
               </div>
 
-              <div className="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-full bg-[#0B0A10]/90 p-1 self-start">
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'layer1', label: 'Layer 1' },
-                  { id: 'stablecoin', label: 'Stablecoins' },
-                ].map((item) => {
-                  const active = categoryFilter === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-cursor="cta"
-                      onClick={() =>
-                        setCategoryFilter(item.id as 'all' | 'layer1' | 'stablecoin')
-                      }
-                      className={`min-h-[36px] rounded-full px-4 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-[#7C3AED] text-white'
-                          : 'text-[#8D899E] hover:text-white'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <SegmentedControl<'all' | 'layer1' | 'stablecoin'>
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+                options={MARKET_CATEGORIES}
+                ariaLabel="Filter market assets by category"
+                tone="violet"
+                layoutId="market-category-pill"
+                size="sm"
+                className="self-start"
+              />
             </div>
 
             {(market.status === 'unavailable' || market.status === 'stale') && (
@@ -148,9 +147,22 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
             {/* Mobile Card Feed (< md) */}
             <div className="mt-5 space-y-3 md:hidden">
               {filteredAssets.length === 0 ? (
-                <div className="rounded-3xl bg-[#0B0A10]/88 p-8 text-center text-sm text-[#777484]">
-                  No assets match your filter.
-                </div>
+                <EmptyState
+                  title="No assets match your filter"
+                  description="Clear your search filter or switch categories."
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setQuery('');
+                        setCategoryFilter('all');
+                      }}
+                    >
+                      Reset Filters
+                    </Button>
+                  }
+                />
               ) : (
                 filteredAssets.map((asset) => {
                   const entry = market.prices[asset.symbol];
@@ -240,8 +252,12 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                 <tbody className="divide-y divide-white/5 text-sm">
                   {filteredAssets.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-10 text-center text-[#777484]">
-                        No assets match your filter.
+                      <td colSpan={5} className="px-4 py-6">
+                        <EmptyState
+                          compact
+                          title="No assets match your filter"
+                          description="Clear your search query or switch category tabs."
+                        />
                       </td>
                     </tr>
                   ) : (
@@ -338,15 +354,17 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                     {selectedAsset}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => resetTokenOrientation()}
-                  aria-label="Reset spotlight token orientation"
-                  title="Reset orientation"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[#E8E8F0] transition-colors hover:bg-white/20"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                <Tooltip content="Reset orientation">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => resetTokenOrientation()}
+                    aria-label="Reset spotlight token orientation"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[#E8E8F0] transition-colors hover:bg-white/20"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
               </div>
               <p className="mt-1 text-xs text-[#8D899E]">
                 Hover or select any row to inspect the 3D asset sculpture.

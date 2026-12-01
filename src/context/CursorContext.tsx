@@ -65,7 +65,7 @@ function isFormOrEditableTarget(el: Element | null): boolean {
   }
   if (
     el.closest(
-      'input, textarea, select, [contenteditable="true"], [data-cursor="native-form"]'
+      'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [contenteditable="true"], [data-cursor="native-form"]'
     )
   ) {
     return true;
@@ -158,16 +158,19 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
     const el = hoveredElementRef.current;
     const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
 
-    // 1. Highest priority: native text editing, form controls, and active text selection
+    // 1. Highest priority: text editing inputs, textareas, and active text selection
     if (
       isFormOrEditableTarget(el) ||
-      isFormOrEditableTarget(activeEl) ||
-      hasActiveTextSelection()
+      hasActiveTextSelection() ||
+      (activeEl &&
+        el &&
+        el.contains(activeEl) &&
+        isFormOrEditableTarget(activeEl))
     ) {
       return { mode: 'native-form', label: '' };
     }
 
-    // 2. Modal and navigation controls (including disabled states inside UI controls)
+    // 2. Disabled interactive targets
     const disabledTarget = el?.closest(
       ':disabled, [aria-disabled="true"], [data-cursor="disabled"]'
     );
@@ -179,8 +182,11 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       };
     }
 
-    const dialogTarget = el?.closest('[role="dialog"]');
-    if (mobileMenuOpen || dialogTarget) {
+    // 3. Modals, mobile drawers, and custom floating menus (isolate from underlying WebGL)
+    const floatingOrDialogTarget = el?.closest(
+      '[role="dialog"], [role="listbox"], [data-prowlx-floating], [data-prowlx-overlay-backdrop]'
+    );
+    if (mobileMenuOpen || floatingOrDialogTarget) {
       const explicitModalCtrl = el?.closest('[data-cursor]');
       const explicitMode = explicitModalCtrl
         ? parseCursorAttribute(explicitModalCtrl.getAttribute('data-cursor'))
@@ -191,11 +197,11 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
           label: explicitModalCtrl?.getAttribute('data-cursor-label') ?? '',
         };
       }
-      if (el?.closest('a[href], button')) {
-        return {
-          mode: 'navigation',
-          label: '',
-        };
+      if (el?.closest('[role="option"], [role="combobox"], button')) {
+        return { mode: 'cta', label: '' };
+      }
+      if (el?.closest('a[href]')) {
+        return { mode: 'navigation', label: '' };
       }
       return { mode: 'default', label: '' };
     }
@@ -208,7 +214,7 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       };
     }
 
-    // 3. Active dragging (WebGL object or interactive stage gesture)
+    // 4. Active dragging (WebGL object or interactive stage gesture)
     const activeDrag = draggedAssetRef.current;
     if (activeDrag) {
       return {
@@ -220,7 +226,7 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       };
     }
 
-    // 4. Selected WebGL asset inspection when hovering the active/selected asset
+    // 5. Selected WebGL asset inspection when hovering the active/selected asset
     const webglHover = hoveredAssetRef.current;
     if (webglHover) {
       const isSelectedToken =
@@ -241,7 +247,7 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     }
 
-    // 5. Interactive HTML elements
+    // 6. Interactive HTML elements & bespoke custom UI triggers
     const cursorMetaEl = el?.closest('[data-cursor]');
     if (cursorMetaEl) {
       const parsed = parseCursorAttribute(
@@ -262,7 +268,9 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       return { mode: 'external', label: '' };
     }
 
-    const interactiveHtml = el?.closest('a[href], button, [role="button"]');
+    const interactiveHtml = el?.closest(
+      'a[href], button, [role="button"], [role="combobox"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]'
+    );
     if (interactiveHtml) {
       return {
         mode: interactiveHtml.tagName === 'A' ? 'navigation' : 'cta',
@@ -270,7 +278,7 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       };
     }
 
-    // 6. Interactive WebGL objects (non-selected ambient/secondary tokens or cards)
+    // 7. Interactive WebGL objects (non-selected ambient/secondary tokens or cards)
     if (webglHover) {
       if (webglHover.kind === 'card') {
         return {
@@ -284,7 +292,7 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       };
     }
 
-    // 7. Default ambient reticle
+    // 8. Default ambient reticle
     return { mode: 'default', label: '' };
   }, [
     draggedAssetRef,

@@ -23,14 +23,30 @@
     --bg-abyss: #030305;
     --bg-obsidian: #0B0A10;
     --bg-elevated: #12101A;
+    --surface-control: rgba(5, 4, 10, 0.92);
+    --surface-floating: #0C0B13;
+    --surface-floating-elevated: #141220;
     --accent-violet: #7C3AED;
     --accent-phantom: #A855F7;
     --accent-spectral: #C084FC;
     --accent-gold: #D4AF37;
+    --accent-emerald: #34D399;
+    --accent-amber: #F59E0B;
     --text-primary: #E8E8F0;
+    --text-secondary: #B6B2C7;
     --text-muted: #777484;
     --hairline: rgba(232, 232, 240, 0.08);
     --hairline-violet: rgba(168, 85, 247, 0.24);
+    --ring-subtle: rgba(255, 255, 255, 0.08);
+    --ring-hover: rgba(255, 255, 255, 0.18);
+    --ring-focus: rgba(168, 85, 247, 0.9);
+    --ring-error: rgba(245, 158, 11, 0.85);
+    --ring-success: rgba(52, 211, 153, 0.42);
+    --z-overlay-backdrop: 55;
+    --z-modal: 60;
+    --z-floating: 70;
+    --z-tooltip: 75;
+    --z-toast: 85;
   }
 
   html {
@@ -78,6 +94,26 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Strip native number spinners & default search cancel chrome */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   /* Custom nocturnal scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
@@ -88,6 +124,7 @@
   }
   ::-webkit-scrollbar-thumb {
     background: rgba(119, 116, 132, 0.35);
+    border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
     background: rgba(124, 58, 237, 0.65);
@@ -98,6 +135,27 @@
     outline: 2px solid #A855F7;
     outline-offset: 2px;
   }
+}
+
+/* Bespoke internal scrollbar for ProwlX menus, modals, and bounded textareas */
+.prowlx-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 85, 247, 0.42) rgba(11, 10, 16, 0.6);
+}
+.prowlx-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.prowlx-scrollbar::-webkit-scrollbar-track {
+  background: rgba(5, 4, 10, 0.55);
+  border-radius: 9999px;
+}
+.prowlx-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.38);
+  border-radius: 9999px;
+}
+.prowlx-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(192, 132, 252, 0.7);
 }
 
 /* Subtle nocturnal surface grid */
@@ -149,22 +207,21 @@ html.prowlx-cursor-ready,
 html.prowlx-cursor-ready body,
 html.prowlx-cursor-ready a,
 html.prowlx-cursor-ready button,
-html.prowlx-cursor-ready [role="button"] {
+html.prowlx-cursor-ready [role="button"],
+html.prowlx-cursor-ready [role="option"],
+html.prowlx-cursor-ready [role="tab"],
+html.prowlx-cursor-ready [role="switch"],
+html.prowlx-cursor-ready [role="checkbox"],
+html.prowlx-cursor-ready [role="radio"] {
   cursor: none;
 }
 
-html.prowlx-cursor-ready input,
+html.prowlx-cursor-ready input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 html.prowlx-cursor-ready textarea,
 html.prowlx-cursor-ready [contenteditable="true"],
 html.prowlx-cursor-ready [data-cursor="native-form"],
-html.prowlx-cursor-ready [data-cursor="native-form"] * {
+html.prowlx-cursor-ready [data-cursor="native-form"] *:not(button):not([role="button"]) {
   cursor: text !important;
-}
-
-html.prowlx-cursor-ready select,
-html.prowlx-cursor-ready input[type="checkbox"],
-html.prowlx-cursor-ready input[type="radio"] {
-  cursor: pointer !important;
 }
 
 html.prowlx-cursor-ready :disabled,

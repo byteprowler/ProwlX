@@ -13,6 +13,7 @@ import { BUSINESS_CONFIG } from '@/src/config/business';
 import { useExperience } from '@/src/context/ExperienceContext';
 import { StageGestureSurface } from '@/src/components/common/StageGestureSurface';
 import { CryptoSymbol, ExchangeDirection, MarketFeedState } from '@/src/types';
+import { Tooltip } from '@/src/components/ui';
 
 interface ExchangePageProps {
   market: MarketFeedState;
@@ -124,29 +125,31 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => nudgeTokenRotation(-0.65)}
-                aria-label="Rotate token left"
-                title="Rotate left"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content="Rotate left">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => nudgeTokenRotation(-0.65)}
+                  aria-label="Rotate token left"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
               <span className="px-2 font-mono-tabular text-white whitespace-nowrap">
                 {selectedAsset} · Drag to inspect
               </span>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => nudgeTokenRotation(0.65)}
-                aria-label="Rotate token right"
-                title="Rotate right"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content="Rotate right">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => nudgeTokenRotation(0.65)}
+                  aria-label="Rotate token right"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
               <button
                 type="button"
                 data-cursor="cta"
@@ -156,16 +159,17 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => resetTokenOrientation()}
-                aria-label="Reset token orientation"
-                title="Reset orientation"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content="Reset orientation">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => resetTokenOrientation()}
+                  aria-label="Reset token orientation"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
             </div>
           </StageGestureSurface>
 

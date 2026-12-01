@@ -38,6 +38,13 @@ const loadPrivacyPage = () =>
   import('@/src/pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage }));
 const loadNotFoundPage = () =>
   import('@/src/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }));
+const ComponentShowcasePage = import.meta.env.DEV
+  ? lazy(() =>
+      import('@/src/pages/ComponentShowcasePage').then((m) => ({
+        default: m.ComponentShowcasePage,
+      }))
+    )
+  : null;
 
 const preloadedPaths = new Set<string>();
 
@@ -138,6 +145,9 @@ export default function App() {
                     <Route path="/faq" element={<FaqPage />} />
                     <Route path="/terms" element={<TermsPage />} />
                     <Route path="/privacy" element={<PrivacyPage />} />
+                    {import.meta.env.DEV && ComponentShowcasePage && (
+                      <Route path="/_showcase" element={<ComponentShowcasePage />} />
+                    )}
                     <Route path="*" element={<NotFoundPage />} />
                   </Routes>
                 </Suspense>

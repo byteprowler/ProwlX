@@ -29,6 +29,7 @@ import { GiftCardConfigPanel } from '@/src/features/giftcards/GiftCardConfigPane
 import { TransactionJourney } from '@/src/features/journey/TransactionJourney';
 import { CryptoSymbol, MarketFeedState } from '@/src/types';
 import { MOTION_TOKENS } from '@/src/animation/motionTokens';
+import { Tooltip } from '@/src/components/ui';
 
 interface HomePageProps {
   market: MarketFeedState;
@@ -379,29 +380,31 @@ export const HomePage: React.FC<HomePageProps> = ({
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => nudgeTokenRotation(-0.65)}
-                aria-label="Rotate token left"
-                title="Rotate left"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content="Rotate left">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => nudgeTokenRotation(-0.65)}
+                  aria-label="Rotate token left"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
               <span className="px-2 font-mono-tabular text-white whitespace-nowrap">
                 {selectedAsset} · Drag to inspect
               </span>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => nudgeTokenRotation(0.65)}
-                aria-label="Rotate token right"
-                title="Rotate right"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content="Rotate right">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => nudgeTokenRotation(0.65)}
+                  aria-label="Rotate token right"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
               <button
                 type="button"
                 data-cursor="cta"
@@ -411,16 +414,17 @@ export const HomePage: React.FC<HomePageProps> = ({
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => resetTokenOrientation()}
-                aria-label="Reset token orientation"
-                title="Reset orientation"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <Tooltip content="Reset orientation">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => resetTokenOrientation()}
+                  aria-label="Reset token orientation"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </Tooltip>
             </div>
           </StageGestureSurface>
 
@@ -607,15 +611,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => nudgeCardRotation(-0.65)}
-                  aria-label="Rotate gift card left"
-                  title="Rotate left"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                <Tooltip content="Rotate left">
+                  <button
+                    type="button"
+                    onClick={() => nudgeCardRotation(-0.65)}
+                    aria-label="Rotate gift card left"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
                 <button
                   type="button"
                   onClick={() => setCardFlipped((prev) => !prev)}
@@ -624,15 +629,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{cardFlipped ? 'Front' : 'Flip'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => nudgeCardRotation(0.65)}
-                  aria-label="Rotate gift card right"
-                  title="Rotate right"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                <Tooltip content="Rotate right">
+                  <button
+                    type="button"
+                    onClick={() => nudgeCardRotation(0.65)}
+                    aria-label="Rotate gift card right"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
                 <button
                   type="button"
                   onClick={() => cycleCard(1)}

@@ -18,3 +18,10 @@ ProwlX uses a single persistent full-viewport WebGL `<Canvas>` (`src/three/Unive
 - Full `pointer-events` pass-through allows dragging and clicking 3D objects in open space while preserving vertical scrolling (`touch-action: pan-y`) and full keyboard access to every HTML control.
 - Automatic `UniverseFallback` when WebGL is unavailable, context is lost, or `prefers-reduced-motion` is enabled.
 - Software-WebGL renderer detection caps DPR and disables expensive antialiasing without altering product visibility or commercial workflows.
+
+## 5. Bespoke UI Component System (`src/components/ui/`)
+- **Zero Browser-Default Control Chrome**: Native `<select>`, OS-rendered `<option>` popups, browser `<textarea>` resize handles, native `type="number"` spinners, unstyled inputs, browser `title` hover tooltips, and `window.alert`/`confirm` dialogs are prohibited outside encapsulated accessibility patterns.
+- **Portal-Rendered Floating Layers**: All `Select`, `Combobox`, `Tooltip`, `Popover`, `Dialog`, `BottomSheet`, `Drawer`, and `Toast` panels mount via `createPortal(..., document.body)` with collision-aware viewport geometry (`useFloatingPosition`) above the persistent WebGL canvas (`z-55` to `z-85`), preventing parent clipping and 3D raycast interference.
+- **Auto-Expanding & Bounded Textareas**: `Textarea` disables native browser resize grips (`resize: none`), grows fluidly between configured min/max heights via `scrollHeight` synchronization, uses `.prowlx-scrollbar` past max height, and offers an optional deliberate ProwlX drag bar + keyboard step control when manual sizing is desired.
+- **Static Guardrail**: Run `npm run guardrail:native-controls` to verify zero unapproved native `<select>`, `<option>`, `title=`, `<textarea>`, or raw dialog calls exist across `src/`.
+

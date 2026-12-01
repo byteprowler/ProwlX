@@ -10,6 +10,7 @@ import { resolveRouteDocumentTitle } from '@/src/three/director/transitionDirect
 import { useLenisScroll } from '@/src/hooks/useLenisScroll';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
 import { getRouteUiMotion, MOTION_TOKENS } from '@/src/animation/motionTokens';
+import { ToastProvider } from '@/src/components/ui';
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -114,36 +115,38 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   ]);
 
   return (
-    <div className="pointer-events-none relative z-10 flex min-h-[100dvh] w-full max-w-full flex-col overflow-x-clip text-[#E8E8F0]">
-      <div aria-live="polite" className="sr-only">
-        {routeAnnouncement}
+    <ToastProvider>
+      <div className="pointer-events-none relative z-10 flex min-h-[100dvh] w-full max-w-full flex-col overflow-x-clip text-[#E8E8F0]">
+        <div aria-live="polite" className="sr-only">
+          {routeAnnouncement}
+        </div>
+
+        <a
+          href="#main-content"
+          className="pointer-events-auto sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#E8E8F0] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#05040A]"
+        >
+          Skip to main content
+        </a>
+
+        <FloatingNav />
+
+        <motion.main
+          id="main-content"
+          tabIndex={-1}
+          key={location.pathname}
+          initial={uiMotion.initial}
+          animate={uiMotion.animate}
+          transition={{
+            duration: uiMotion.duration,
+            ease: MOTION_TOKENS.ease.predator,
+          }}
+          className="w-full min-w-0 flex-1 focus:outline-none"
+        >
+          {children}
+        </motion.main>
+
+        <Footer />
       </div>
-
-      <a
-        href="#main-content"
-        className="pointer-events-auto sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#E8E8F0] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#05040A]"
-      >
-        Skip to main content
-      </a>
-
-      <FloatingNav />
-
-      <motion.main
-        id="main-content"
-        tabIndex={-1}
-        key={location.pathname}
-        initial={uiMotion.initial}
-        animate={uiMotion.animate}
-        transition={{
-          duration: uiMotion.duration,
-          ease: MOTION_TOKENS.ease.predator,
-        }}
-        className="w-full min-w-0 flex-1 focus:outline-none"
-      >
-        {children}
-      </motion.main>
-
-      <Footer />
-    </div>
+    </ToastProvider>
   );
 };

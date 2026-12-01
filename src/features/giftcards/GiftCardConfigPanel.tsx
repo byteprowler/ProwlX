@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   FlipHorizontal2,
   Info,
+  Minus,
+  Plus,
   RefreshCw,
   RotateCcw,
   RotateCw,
@@ -16,6 +18,15 @@ import {
 import { WhatsAppDispatchResult } from '@/src/types';
 import { QuotePreviewModal } from '@/src/components/common/QuotePreviewModal';
 import { MagneticButton } from '@/src/components/common/MagneticButton';
+import {
+  Button,
+  Field,
+  GiftCardCombobox,
+  RegionSelect,
+  SegmentedControl,
+  TextInput,
+  Tooltip,
+} from '@/src/components/ui';
 
 export const GiftCardConfigPanel: React.FC = () => {
   const {
@@ -79,6 +90,15 @@ export const GiftCardConfigPanel: React.FC = () => {
     };
   }, [selectedCard.id, selectedRegion, selectedDenom, quantity, notes, giftCardDraftsRef]);
 
+  const denominationOptions = useMemo(
+    () =>
+      selectedCard.denominations.map((denom) => ({
+        value: String(denom),
+        label: `${selectedCard.currencySymbol}${denom}`,
+      })),
+    [selectedCard]
+  );
+
   const handleRequestPurchase = (e: React.FormEvent) => {
     e.preventDefault();
     const message = buildGiftCardQuoteMessage({
@@ -92,76 +112,62 @@ export const GiftCardConfigPanel: React.FC = () => {
   };
 
   return (
-    <div className="pointer-events-auto rounded-3xl bg-[#0B0A10]/92 p-5 shadow-2xl sm:p-8">
-      {/* Card Switcher Strip & Accessible 3D Inspection Controls */}
-      <div className="flex flex-col gap-3 border-b border-white/10 pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-          {cards.map((card) => {
-            const active = card.id === selectedCard.id;
-            return (
-              <button
-                key={card.id}
-                type="button"
-                data-cursor="cta"
-                data-cursor-label={card.brand}
-                onClick={() => {
-                  setSelectedCardId(card.id);
-                  setCardFlipped(false);
-                  resetCardOrientation();
-                }}
-                className={`min-h-[38px] rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-[#E8E8F0] text-[#05040A] font-semibold'
-                    : 'bg-[#05040A]/80 text-[#8D899E] hover:text-white'
-                }`}
-              >
-                {card.brand}
-              </button>
-            );
-          })}
+    <div className="pointer-events-auto rounded-3xl bg-[#0B0A10]/92 p-5 shadow-2xl ring-1 ring-white/5 sm:p-8">
+      {/* Bespoke Gift Card Edition Selector & Accessible 3D Inspection Controls */}
+      <div className="flex flex-col gap-3 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <Field label="Gift Card Edition" htmlFor="showroom-giftcard">
+            <GiftCardCombobox
+              id="showroom-giftcard"
+              value={selectedCard.id}
+              onChange={(nextId) => {
+                setSelectedCardId(nextId);
+                setCardFlipped(false);
+                resetCardOrientation();
+              }}
+              ariaLabel="Gift card edition"
+              mobileBottomSheet={false}
+            />
+          </Field>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-cursor="cta"
-            onClick={() => nudgeCardRotation(-0.65)}
-            aria-label="Rotate gift card left"
-            title="Rotate left"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[#E8E8F0] transition-colors hover:bg-white/20"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            data-cursor="cta"
-            onClick={() => nudgeCardRotation(0.65)}
-            aria-label="Rotate gift card right"
-            title="Rotate right"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[#E8E8F0] transition-colors hover:bg-white/20"
-          >
-            <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            data-cursor="cta"
-            data-cursor-label="Flip"
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <Tooltip content="Rotate left">
+            <Button
+              variant="icon"
+              onClick={() => nudgeCardRotation(-0.65)}
+              aria-label="Rotate gift card left"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Tooltip>
+          <Tooltip content="Rotate right">
+            <Button
+              variant="icon"
+              onClick={() => nudgeCardRotation(0.65)}
+              aria-label="Rotate gift card right"
+            >
+              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Tooltip>
+          <Button
+            variant="secondary"
+            size="sm"
+            cursorLabel="Flip"
             onClick={() => setCardFlipped((prev) => !prev)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-[#E8E8F0] transition-colors hover:bg-white/20 whitespace-nowrap"
+            leftIcon={<FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />}
           >
-            <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{cardFlipped ? 'View Front' : 'Flip Card'}</span>
-          </button>
-          <button
-            type="button"
-            data-cursor="cta"
-            onClick={() => resetCardOrientation()}
-            aria-label="Reset card orientation"
-            title="Reset orientation"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[#E8E8F0] transition-colors hover:bg-white/20"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+            {cardFlipped ? 'View Front' : 'Flip Card'}
+          </Button>
+          <Tooltip content="Reset orientation">
+            <Button
+              variant="icon"
+              onClick={() => resetCardOrientation()}
+              aria-label="Reset card orientation"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Tooltip>
         </div>
       </div>
 
@@ -175,116 +181,92 @@ export const GiftCardConfigPanel: React.FC = () => {
       </div>
 
       <form onSubmit={handleRequestPurchase} className="mt-6 space-y-5">
-        {/* Region */}
-        <div>
-          <span className="block text-xs text-[#8D899E]">Region</span>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {selectedCard.regions.map((region) => {
-              const active = selectedRegion === region;
-              return (
-                <button
-                  key={region}
-                  type="button"
-                  data-cursor="cta"
-                  onClick={() => setSelectedRegion(region)}
-                  className={`min-h-[40px] rounded-full px-4 py-1.5 font-mono-tabular text-xs font-semibold transition-colors ${
-                    active
-                      ? 'bg-[#D4AF37] text-[#05040A]'
-                      : 'bg-[#05040A]/80 text-[#8D899E] hover:text-white'
-                  }`}
-                >
-                  {region}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Denomination & Quantity */}
+        {/* Region & Denomination */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-          <div className="sm:col-span-8">
-            <span className="block text-xs text-[#8D899E]">
-              Denomination ({selectedCard.currencySymbol})
-            </span>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {selectedCard.denominations.map((denom) => {
-                const active = selectedDenom === denom;
-                return (
-                  <button
-                    key={denom}
-                    type="button"
-                    data-cursor="cta"
-                    onClick={() => setSelectedDenom(denom)}
-                    className={`min-h-[40px] rounded-full px-4 py-1.5 font-mono-tabular text-xs font-semibold transition-colors ${
-                      active
-                        ? 'bg-[#7C3AED] text-white'
-                        : 'bg-[#05040A]/80 text-[#8D899E] hover:text-white'
-                    }`}
-                  >
-                    {selectedCard.currencySymbol}
-                    {denom}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="sm:col-span-5">
+            <Field label="Storefront Region" htmlFor="showroom-region">
+              <RegionSelect
+                id="showroom-region"
+                regions={selectedCard.regions}
+                value={selectedRegion}
+                onChange={setSelectedRegion}
+                ariaLabel="Gift card region"
+              />
+            </Field>
           </div>
 
-          <div className="sm:col-span-4">
-            <label
-              htmlFor="showroom-qty"
-              className="block text-xs text-[#8D899E]"
-            >
-              Quantity
-            </label>
-            <div className="mt-2 flex items-center justify-between rounded-full bg-[#05040A]/90 px-2 py-1 ring-1 ring-white/5 focus-within:ring-[#A855F7]">
-              <button
-                type="button"
-                data-cursor={quantity <= 1 ? 'disabled' : 'cta'}
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                aria-label="Decrease quantity"
-                className="h-9 w-9 rounded-full text-sm text-white hover:bg-white/10"
-              >
-                −
-              </button>
-              <input
-                id="showroom-qty"
-                type="number"
-                min={1}
-                max={20}
-                value={quantity}
-                onChange={(e) => {
-                  const n = Number.parseInt(e.target.value, 10);
-                  setQuantity(Number.isFinite(n) && n >= 1 ? Math.min(20, n) : 1);
-                }}
-                className="w-10 bg-transparent text-center font-mono-tabular text-sm text-white focus:outline-none"
+          <div className="sm:col-span-7">
+            <Field label={`Denomination (${selectedCard.currencySymbol})`}>
+              <SegmentedControl<string>
+                value={String(selectedDenom)}
+                onChange={(val) => setSelectedDenom(Number(val))}
+                options={denominationOptions}
+                ariaLabel="Gift card denomination"
+                tone="violet"
+                layoutId="showroom-denom-pill"
+                className="w-full"
               />
-              <button
-                type="button"
-                data-cursor={quantity >= 20 ? 'disabled' : 'cta'}
-                onClick={() => setQuantity((q) => Math.min(20, q + 1))}
-                aria-label="Increase quantity"
-                className="h-9 w-9 rounded-full text-sm text-white hover:bg-white/10"
-              >
-                +
-              </button>
-            </div>
+            </Field>
           </div>
         </div>
 
-        {/* Optional Note */}
-        <div>
-          <label htmlFor="showroom-note" className="block text-xs text-[#8D899E]">
-            Optional request note
-          </label>
-          <input
-            id="showroom-note"
-            type="text"
-            maxLength={120}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Delivery timing or currency preference"
-            className="mt-2 min-h-[44px] w-full rounded-xl bg-[#05040A]/90 px-4 py-2.5 text-sm text-white ring-1 ring-white/5 placeholder:text-[#777484]/70 transition-all hover:ring-white/15 focus:outline-none focus:ring-1 focus:ring-[#A855F7]"
-          />
+        {/* Quantity & Optional Note */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+          <div className="sm:col-span-4">
+            <Field label="Quantity" htmlFor="showroom-qty">
+              <div className="flex min-h-[46px] items-center justify-between rounded-xl bg-[#05040A]/92 px-2 py-1 ring-1 ring-white/10 transition-all hover:ring-white/20 focus-within:ring-[#A855F7]">
+                <button
+                  type="button"
+                  disabled={quantity <= 1}
+                  data-cursor={quantity <= 1 ? 'disabled' : 'cta'}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed"
+                >
+                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <input
+                  id="showroom-qty"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={20}
+                  value={quantity}
+                  onChange={(e) => {
+                    const n = Number.parseInt(e.target.value, 10);
+                    setQuantity(Number.isFinite(n) && n >= 1 ? Math.min(20, n) : 1);
+                  }}
+                  data-cursor="native-form"
+                  className="w-10 bg-transparent text-center font-mono-tabular text-sm font-semibold text-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={quantity >= 20}
+                  data-cursor={quantity >= 20 ? 'disabled' : 'cta'}
+                  onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                  aria-label="Increase quantity"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </Field>
+          </div>
+
+          <div className="sm:col-span-8">
+            <Field label="Request note" optionalTag="Optional" htmlFor="showroom-note">
+              <TextInput
+                id="showroom-note"
+                type="text"
+                maxLength={120}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                clearable
+                onClear={() => setNotes('')}
+                placeholder="Delivery timing or currency preference"
+              />
+            </Field>
+          </div>
         </div>
 
         <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[#777484]">
