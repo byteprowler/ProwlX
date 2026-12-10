@@ -39,17 +39,17 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
   return (
     <div className="min-h-[100dvh] px-4 pb-16 pt-24 sm:px-8 sm:pt-28 lg:px-12 lg:pb-20 lg:pt-32">
       <div className="mx-auto max-w-[1440px]">
-        {/* Observatory Header & Freshness Bar */}
+        {/* Market Overview Header & Freshness Bar */}
         <div className="pointer-events-auto max-w-2xl">
           <KineticHeading
             as="h1"
             trigger="mount"
             treatment="focus-depth"
-            eyebrow="MARKET OBSERVATORY"
+            eyebrow="LIVE REFERENCE"
             eyebrowClassName="text-[11px] font-medium tracking-widest text-[#A855F7] sm:text-xs"
-            title="Live Spot Observatory & Asset Telemetry"
+            title="Market Overview"
             titleClassName="mt-2 font-display text-3xl font-bold text-white sm:text-5xl"
-            subtitle="Live USD/USDT spot valuations, observed historical series, and 3D spatial asset telemetry. Indicative only — open the Exchange Terminal for manual operator quotes."
+            subtitle="Live USD reference prices, 24-hour market changes, and historical charts for orientation. Open Buy & Sell Crypto to request a confirmed quote."
             subtitleClassName="mt-2 text-sm text-[#8D899E]"
           />
 
@@ -81,7 +81,7 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
                 />
               }
             >
-              Refresh Feed
+              Refresh Prices
             </Button>
           </div>
         </div>
@@ -98,8 +98,8 @@ export const MarketExplorerPage: React.FC<MarketExplorerPageProps> = ({
             />
             <span>
               {market.status === 'stale'
-                ? 'Showing last verified cached spot snapshot while live refresh retries. Open the Exchange Terminal for operator settlement quotes.'
-                : 'Live spot reference feed is currently unreachable. ProwlX never shows fabricated rates — retry refresh or open any asset in the Exchange Terminal.'}
+                ? 'Showing last verified cached market prices while live refresh retries. Request a confirmed quote in Buy & Sell Crypto.'
+                : 'Live market reference prices are currently unavailable. ProwlX never shows fabricated rates — retry refresh or open Buy & Sell Crypto.'}
             </span>
           </div>
         )}

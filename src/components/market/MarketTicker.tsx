@@ -33,8 +33,8 @@ export const MarketTicker: React.FC<MarketTickerProps> = ({
             aria-hidden="true"
           />
           <span className="leading-snug">
-            Public spot market feed unavailable — open the Exchange Terminal for
-            live desk rates via WhatsApp.
+            Live market prices are temporarily unavailable — open Buy &amp; Sell
+            Crypto to request a confirmed quote on WhatsApp.
           </span>
         </div>
         <button
@@ -61,7 +61,7 @@ export const MarketTicker: React.FC<MarketTickerProps> = ({
         key={`${asset.symbol}${keySuffix}`}
         type="button"
         data-cursor="token-inspect"
-        data-cursor-label={`Inspect ${asset.symbol}`}
+        data-cursor-label={`View ${asset.symbol}`}
         onClick={() => onSelectAsset?.(asset.symbol)}
         className="group inline-flex min-h-[32px] items-baseline gap-2 text-xs transition-colors whitespace-nowrap shrink-0"
       >

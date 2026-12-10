@@ -42,7 +42,7 @@ export const TermsPage: React.FC = () => {
             <p className="mt-2">
               All cryptocurrency exchange rates, NGN settlements, and digital
               gift card orders are quoted and confirmed manually via direct
-              WhatsApp communication with the operator.
+              WhatsApp communication with the ProwlX team.
             </p>
           </section>
 
@@ -61,8 +61,8 @@ export const TermsPage: React.FC = () => {
             </h2>
             <p className="mt-2">
               Clients must verify that the blockchain network confirmed with the
-              operator matches their sending or receiving wallet. Transfers sent
-              over unsupported rails may be irrecoverable.
+              ProwlX team matches their sending or receiving wallet. Transfers
+              sent over unsupported networks may be irrecoverable.
             </p>
           </section>
 

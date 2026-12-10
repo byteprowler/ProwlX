@@ -88,12 +88,12 @@ export function classifyRouteIntent(
 
 export function resolveRouteDocumentTitle(pathname: string): string {
   if (pathname === '/') return 'ProwlX — Value Never Sleeps.';
-  if (pathname.startsWith('/exchange')) return 'Cryptocurrency Exchange — ProwlX';
-  if (pathname.startsWith('/gift-cards')) return 'Digital Gift Card Showroom — ProwlX';
-  if (pathname.startsWith('/markets')) return 'Market Reference Explorer — ProwlX';
+  if (pathname.startsWith('/exchange')) return 'Buy & Sell Crypto — ProwlX';
+  if (pathname.startsWith('/gift-cards')) return 'Gift Cards — ProwlX';
+  if (pathname.startsWith('/markets')) return 'Market Overview — ProwlX';
   if (pathname.startsWith('/about')) return 'About — ProwlX';
   if (pathname.startsWith('/faq')) return 'Frequently Asked Questions — ProwlX';
-  if (pathname.startsWith('/contact')) return 'Contact Desk — ProwlX';
+  if (pathname.startsWith('/contact')) return 'Contact — ProwlX';
   if (pathname.startsWith('/terms')) return 'Terms & Conditions — ProwlX';
   if (pathname.startsWith('/privacy')) return 'Privacy Policy — ProwlX';
   return 'ProwlX — Value Never Sleeps.';

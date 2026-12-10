@@ -43,15 +43,15 @@ const TOPIC_OPTIONS: Array<SelectOption<string>> = [
     icon: <Gift className="h-4 w-4 text-[#D4AF37]" aria-hidden="true" />,
   },
   {
-    value: 'Large Block / Custom Order',
-    label: 'Large Block / Custom Order',
-    description: 'Direct operator quote above standard desk limits',
+    value: 'Large or Custom Transactions',
+    label: 'Large or Custom Transactions',
+    description: 'Request a custom quote above standard limits',
     icon: <Layers className="h-4 w-4 text-[#A855F7]" aria-hidden="true" />,
   },
   {
     value: 'General Question',
     label: 'General Question',
-    description: 'Settlement rails, operating scope, or verification guidance',
+    description: 'Supported networks, available services, or security questions',
     icon: <HelpCircle className="h-4 w-4 text-[#8D899E]" aria-hidden="true" />,
   },
 ];
@@ -94,21 +94,21 @@ export const ContactPage: React.FC = () => {
               as="h1"
               trigger="mount"
               treatment="orbital-sweep"
-              eyebrow="DIRECT OPERATOR DESK"
+              eyebrow="PROWLX"
               eyebrowClassName="text-xs font-medium tracking-[0.22em] text-[#D4AF37]"
               title="Speak directly with ProwlX."
               titleClassName="mt-3 font-display text-4xl font-bold text-white sm:text-5xl"
-              subtitle="Every cryptocurrency order and digital gift card request is confirmed personally through WhatsApp prior to settlement."
+              subtitle="Every cryptocurrency order and digital gift card request is confirmed personally through WhatsApp prior to completion."
               subtitleClassName="mt-4 text-base leading-relaxed text-[#B6B2C7]"
             />
 
             <div className="mt-10 space-y-6 border-t border-white/10 pt-8 text-sm">
               <div>
-                <p className="text-xs text-[#8D899E]">WhatsApp Desk</p>
+                <p className="text-xs text-[#8D899E]">WhatsApp</p>
                 <p className="mt-1 text-white">
                   {whatsappReady
-                    ? 'Ready for direct quote dispatch'
-                    : 'Configure whatsappNumber in src/config/business.ts to enable live launch'}
+                    ? 'Ready for direct quote confirmation'
+                    : 'WhatsApp contact details are not published yet.'}
                 </p>
               </div>
 
@@ -180,10 +180,10 @@ export const ContactPage: React.FC = () => {
               className="rounded-3xl bg-[#0B0A10]/88 p-6 shadow-2xl ring-1 ring-white/5 sm:p-9"
             >
               <h2 className="font-display text-2xl font-semibold text-white">
-                Prepare Direct Enquiry
+                Send a Direct Enquiry
               </h2>
               <p className="mt-1 text-xs text-[#8D899E]">
-                Generates a structured WhatsApp message for the operator.
+                Prepares a structured WhatsApp message for our team.
               </p>
 
               <div className="mt-6 space-y-5">
@@ -236,7 +236,7 @@ export const ContactPage: React.FC = () => {
                       setMessage(e.target.value);
                       setError(null);
                     }}
-                    placeholder="Tell the operator which asset, region, or question you need confirmed."
+                    placeholder="Tell us which cryptocurrency, gift card brand, or question you need confirmed."
                   />
                 </Field>
 
@@ -260,7 +260,7 @@ export const ContactPage: React.FC = () => {
 
       <QuotePreviewModal
         open={modalDispatch !== null}
-        title="General Operator Enquiry"
+        title="General Enquiry"
         dispatch={modalDispatch}
         onClose={() => setModalDispatch(null)}
       />

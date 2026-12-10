@@ -236,7 +236,7 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       if (isSelectedToken) {
         return {
           mode: 'token-inspect',
-          label: `Inspect ${webglHover.id}`,
+          label: webglHover.id,
         };
       }
       if (isSelectedCard) {
@@ -288,7 +288,7 @@ export const CursorProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       return {
         mode: 'token-inspect',
-        label: `Inspect ${webglHover.id}`,
+        label: webglHover.id,
       };
     }
 

@@ -25,9 +25,9 @@ export const AboutPage: React.FC = () => {
           treatment="editorial-mask"
           eyebrow="ABOUT PROWLX"
           eyebrowClassName="text-xs font-medium tracking-[0.22em] text-[#A855F7]"
-          title="Built for direct digital asset exchange across Nigeria."
+          title="Built for direct digital asset exchange."
           titleClassName="mt-4 font-display text-4xl font-bold leading-[1.02] text-white sm:text-6xl text-balance"
-          subtitle="ProwlX bridges cryptocurrency liquidity and digital gift card commerce with direct NGN settlement — pairing spatial product clarity with human-confirmed desk execution."
+          subtitle="ProwlX brings together cryptocurrency trading and digital gift cards — pairing clear product presentation with personal WhatsApp confirmation."
           subtitleClassName="mt-6 max-w-2xl text-base leading-relaxed text-[#B6B2C7] sm:text-lg"
         />
 
@@ -39,12 +39,12 @@ export const AboutPage: React.FC = () => {
               as="h2"
               mode="word"
               direction="up"
-              text="Direct Negotiation"
+              text="Personal Confirmation"
               className="mt-2 font-display text-xl font-semibold text-white"
             />
             <p className="mt-2 text-sm leading-relaxed text-[#8D899E]">
-              Every buy, sell, and gift card order is confirmed live with the
-              operator before any transfer begins.
+              Every buy, sell, and gift card order is confirmed personally on
+              WhatsApp before any transfer begins.
             </p>
           </div>
           <div>
@@ -54,12 +54,12 @@ export const AboutPage: React.FC = () => {
               mode="word"
               direction="up"
               delay={0.05}
-              text="Non-Custodial Interface"
+              text="Your Wallet, Your Control"
               className="mt-2 font-display text-xl font-semibold text-white"
             />
             <p className="mt-2 text-sm leading-relaxed text-[#8D899E]">
-              No user accounts, stored funds, or automated smart-contract locks.
-              You remain in control of your wallet.
+              No user accounts, stored funds, or locked balances. Every trade
+              moves directly with your own wallet.
             </p>
           </div>
           <div>
@@ -69,12 +69,12 @@ export const AboutPage: React.FC = () => {
               mode="word"
               direction="up"
               delay={0.1}
-              text="NGN Settlement Focus"
+              text="Flexible Currency Focus"
               className="mt-2 font-display text-xl font-semibold text-white"
             />
             <p className="mt-2 text-sm leading-relaxed text-[#8D899E]">
-              Structured specifically for fast Nigerian Naira settlement across
-              verified Layer-1 and stablecoin rails.
+              Active NGN trading across verified cryptocurrency networks, built
+              to adapt smoothly as supported settlement options expand.
             </p>
           </div>
         </div>
@@ -87,7 +87,7 @@ export const AboutPage: React.FC = () => {
             </h2>
             <ul className="mt-5 space-y-3 text-sm text-[#E8E8F0]">
               <li>Buying cryptocurrency from customers with NGN payout</li>
-              <li>Selling cryptocurrency to customers on verified rails</li>
+              <li>Selling cryptocurrency to customers on verified networks</li>
               <li>Selling digital gift cards by region and denomination</li>
             </ul>
           </div>
@@ -105,7 +105,7 @@ export const AboutPage: React.FC = () => {
               to="/exchange"
               className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#E8E8F0] px-5 py-2.5 text-xs font-semibold text-[#05040A] hover:bg-white"
             >
-              <span>Open Exchange</span>
+              <span>Start Trading</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>

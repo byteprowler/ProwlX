@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { BUSINESS_CONFIG } from '@/src/config/business';
+import { SHOW_DEVELOPMENT_INSPECTION_CONTROLS } from '@/src/config/devFlags';
 import { useExperience } from '@/src/context/ExperienceContext';
 import { GiftCardConfigPanel } from '@/src/features/giftcards/GiftCardConfigPanel';
 import { StageGestureSurface } from '@/src/components/common/StageGestureSurface';
@@ -142,10 +143,12 @@ export const GiftCardMarketplacePage: React.FC = () => {
             as="h1"
             trigger="mount"
             treatment="editorial-mask"
-            eyebrow="3D GIFT CARD SHOWROOM"
+            eyebrow="GIFT CARDS"
             eyebrowClassName="text-[11px] font-medium tracking-widest text-[#D4AF37] sm:text-xs"
-            title="Digital Card Exhibition"
+            title="Gift Cards"
             titleClassName="mt-1.5 font-display text-3xl font-bold text-white sm:mt-2 sm:text-5xl"
+            subtitle="Discover digital gift cards from your favourite brands."
+            subtitleClassName="mt-2 text-sm text-[#8D899E]"
           />
 
           <SegmentedControl<'all' | GiftCardCategory>
@@ -160,87 +163,99 @@ export const GiftCardMarketplacePage: React.FC = () => {
           />
         </div>
 
-        {/* Desktop 2-Column Showroom (Preserved Layout) */}
+        {/* Desktop 2-Column Gift Cards Layout */}
         <div className="mt-10 hidden items-center gap-10 lg:grid lg:grid-cols-12">
           <StageGestureSurface
             target="card"
             onSwipe={cycleCard}
-            ariaLabel="Interactive 3D gift card exhibition stage"
+            ariaLabel={`Interactive ${selectedCard.name} preview`}
             className="flex min-h-[540px] flex-col justify-end lg:col-span-6"
           >
-            <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 self-start rounded-full bg-[#0B0A10]/86 px-2.5 py-1.5 text-xs text-[#A09CB0] ring-1 ring-white/5">
+            {SHOW_DEVELOPMENT_INSPECTION_CONTROLS ? (
+              <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 self-start rounded-full bg-[#0B0A10]/86 px-2.5 py-1.5 text-xs text-[#A09CB0] ring-1 ring-white/5">
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => cycleCard(-1)}
+                  aria-label="Previous gift card"
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <span className="px-2 font-mono-tabular text-white">
+                  <AssetNameTransition
+                    assetKey={selectedCard.id}
+                    orderIndex={filtered.findIndex((c) => c.id === selectedCard.id)}
+                  >
+                    {selectedCard.brand}
+                  </AssetNameTransition>{' '}
+                  · Drag to rotate
+                </span>
+                <button
+                  type="button"
+                  data-cursor="cta"
+                  onClick={() => cycleCard(1)}
+                  aria-label="Next gift card"
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <Tooltip content="Rotate left">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => nudgeCardRotation(-0.65)}
+                    aria-label="Rotate gift card left"
+                    className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+                <Tooltip content="Rotate right">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => nudgeCardRotation(0.65)}
+                    aria-label="Rotate gift card right"
+                    className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+                <Tooltip content={cardFlipped ? 'View Front' : 'Flip Card'}>
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => setCardFlipped((prev) => !prev)}
+                    aria-label={cardFlipped ? 'Show card front' : 'Flip card to back'}
+                    className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+                <Tooltip content="Reset orientation">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => resetCardOrientation()}
+                    aria-label="Reset card orientation"
+                    className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              </div>
+            ) : (
               <button
                 type="button"
                 data-cursor="cta"
-                onClick={() => cycleCard(-1)}
-                aria-label="Previous gift card"
-                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                onClick={() => setCardFlipped((prev) => !prev)}
+                className="pointer-events-auto inline-flex min-h-[40px] items-center gap-2 self-start rounded-full bg-[#0B0A10]/86 px-4 py-2 text-xs font-medium text-white ring-1 ring-white/10 transition-colors hover:bg-white/15 whitespace-nowrap"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <FlipHorizontal2 className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+                <DirectionalText text={cardFlipped ? 'View Front' : 'Flip Card'} />
               </button>
-              <span className="px-2 font-mono-tabular text-white">
-                <AssetNameTransition
-                  assetKey={selectedCard.id}
-                  orderIndex={filtered.findIndex((c) => c.id === selectedCard.id)}
-                >
-                  {selectedCard.brand}
-                </AssetNameTransition>{' '}
-                · Drag to rotate
-              </span>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => cycleCard(1)}
-                aria-label="Next gift card"
-                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <Tooltip content="Rotate left">
-                <button
-                  type="button"
-                  data-cursor="cta"
-                  onClick={() => nudgeCardRotation(-0.65)}
-                  aria-label="Rotate gift card left"
-                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </Tooltip>
-              <Tooltip content="Rotate right">
-                <button
-                  type="button"
-                  data-cursor="cta"
-                  onClick={() => nudgeCardRotation(0.65)}
-                  aria-label="Rotate gift card right"
-                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </Tooltip>
-              <Tooltip content={cardFlipped ? 'View Front' : 'Flip Card'}>
-                <button
-                  type="button"
-                  data-cursor="cta"
-                  onClick={() => setCardFlipped((prev) => !prev)}
-                  aria-label={cardFlipped ? 'Show card front' : 'Flip card to back'}
-                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </Tooltip>
-              <Tooltip content="Reset orientation">
-                <button
-                  type="button"
-                  data-cursor="cta"
-                  onClick={() => resetCardOrientation()}
-                  aria-label="Reset card orientation"
-                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </Tooltip>
-            </div>
+            )}
           </StageGestureSurface>
 
           <div className="lg:col-span-6">
@@ -248,23 +263,28 @@ export const GiftCardMarketplacePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Mobile & Tablet Exhibition Stage + Collapsible Bottom Sheet */}
+        {/* Mobile & Tablet Gift Card Stage + Collapsible Bottom Sheet */}
         <div className="mt-4 flex flex-col gap-3 lg:hidden">
           <StageGestureSurface
             target="card"
             onSwipe={cycleCard}
-            ariaLabel="Interactive 3D gift card exhibition stage — swipe horizontally or drag to rotate"
+            ariaLabel={`Interactive ${selectedCard.name} preview`}
             className="relative flex min-h-[260px] h-[calc(100dvh-310px)] max-h-[420px] flex-col justify-end"
           >
-            {/* Bottom-anchored quick card pills + inspection toolbar keeping the central 3D stage unobstructed */}
+            {/* Bottom-anchored quick brand pills + Flip button */}
             <div className="pointer-events-auto flex flex-col items-center gap-2.5">
-              <div className="flex max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar px-1">
+              <div
+                role="group"
+                aria-label="Choose gift card brand"
+                className="flex max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar px-1"
+              >
                 {filtered.map((card) => {
                   const active = card.id === selectedCard.id;
                   return (
                     <button
                       key={card.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => {
                         setSelectedCardId(card.id);
                         resetCardOrientation();
@@ -281,56 +301,67 @@ export const GiftCardMarketplacePage: React.FC = () => {
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-1 rounded-full bg-[#0B0A10]/88 px-2 py-1 text-xs text-[#A09CB0]">
-                <button
-                  type="button"
-                  onClick={() => cycleCard(-1)}
-                  aria-label="Previous gift card"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => nudgeCardRotation(-0.65)}
-                  aria-label="Rotate gift card left"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+              {SHOW_DEVELOPMENT_INSPECTION_CONTROLS ? (
+                <div className="flex flex-wrap items-center justify-center gap-1 rounded-full bg-[#0B0A10]/88 px-2 py-1 text-xs text-[#A09CB0]">
+                  <button
+                    type="button"
+                    onClick={() => cycleCard(-1)}
+                    aria-label="Previous gift card"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => nudgeCardRotation(-0.65)}
+                    aria-label="Rotate gift card left"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCardFlipped((prev) => !prev)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap"
+                  >
+                    <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <DirectionalText text={cardFlipped ? 'Front' : 'Flip'} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => nudgeCardRotation(0.65)}
+                    aria-label="Rotate gift card right"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resetCardOrientation()}
+                    aria-label="Reset card orientation"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => cycleCard(1)}
+                    aria-label="Next gift card"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
                   onClick={() => setCardFlipped((prev) => !prev)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0B0A10]/88 px-3.5 text-xs font-medium text-white ring-1 ring-white/10 hover:bg-white/15 whitespace-nowrap"
                 >
-                  <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <DirectionalText text={cardFlipped ? 'Front' : 'Flip'} />
+                  <FlipHorizontal2 className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+                  <DirectionalText text={cardFlipped ? 'View Front' : 'Flip Card'} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => nudgeCardRotation(0.65)}
-                  aria-label="Rotate gift card right"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => resetCardOrientation()}
-                  aria-label="Reset card orientation"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => cycleCard(1)}
-                  aria-label="Next gift card"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
+              )}
             </div>
           </StageGestureSurface>
         </div>
@@ -375,7 +406,7 @@ export const GiftCardMarketplacePage: React.FC = () => {
               </div>
               <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#E8E8F0] px-4 py-2 text-xs font-semibold text-[#05040A] shrink-0 whitespace-nowrap">
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Configure</span>
+                <span>Select Options</span>
                 <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </button>
@@ -383,7 +414,7 @@ export const GiftCardMarketplacePage: React.FC = () => {
             <div className="flex max-h-[76dvh] flex-col">
               <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
                 <span className="text-xs font-semibold text-[#E8E8F0]">
-                  Configure &amp; Request Quote
+                  Choose Your Gift Card
                 </span>
                 <button
                   type="button"
@@ -391,7 +422,7 @@ export const GiftCardMarketplacePage: React.FC = () => {
                   aria-expanded={true}
                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap"
                 >
-                  <span>Show 3D Card</span>
+                  <span>View Card</span>
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>

@@ -236,7 +236,7 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
     }
     if (parsedCryptoAmount > assetConfig.maxAmount) {
       setError(
-        `Standard desk limit for ${assetConfig.symbol} is ${assetConfig.maxAmount} ${assetConfig.symbol}. Contact the operator directly for larger block quotes.`
+        `Standard limit for ${assetConfig.symbol} is ${assetConfig.maxAmount} ${assetConfig.symbol}. Contact us on WhatsApp for large or custom transactions.`
       );
       return;
     }
@@ -261,7 +261,7 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
         <div>
           <p className="text-xs font-medium text-[#A855F7]">
-            NGN Settlement Desk · <DirectionalText text={directionDescriptor} />
+            Transaction Details · <DirectionalText text={directionDescriptor} />
           </p>
           <h2 className="mt-1 font-display text-2xl font-semibold text-white">
             <DirectionalText
@@ -291,12 +291,11 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
       </div>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-6" noValidate>
-        {/* Bespoke Asset Combobox & Compatible Network Select */}
+        {/* Bespoke Cryptocurrency & Compatible Network Select */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
-            label="Cryptocurrency"
+            label="Choose Cryptocurrency"
             htmlFor="prowlx-exchange-asset"
-            optionalTag="3D Sync"
           >
             <CryptoAssetCombobox
               id="prowlx-exchange-asset"
@@ -305,27 +304,27 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
                 setSelectedAsset(sym);
                 setError(null);
               }}
-              ariaLabel="Cryptocurrency asset"
+              ariaLabel="Choose cryptocurrency"
               mobileBottomSheet={false}
             />
           </Field>
 
           <Field
-            label="Compatible Blockchain Network"
+            label="Choose Network"
             htmlFor="prowlx-exchange-network"
-            optionalTag={`${compatibleNetworks.length} rail${compatibleNetworks.length === 1 ? '' : 's'}`}
+            optionalTag={`${compatibleNetworks.length} network${compatibleNetworks.length === 1 ? '' : 's'}`}
           >
             <NetworkSelect
               id="prowlx-exchange-network"
               asset={selectedAsset}
               value={network}
               onChange={setNetwork}
-              ariaLabel="Compatible blockchain network"
+              ariaLabel="Choose network"
             />
           </Field>
         </div>
 
-        {/* Amount & Indicative Valuation Inputs */}
+        {/* Amount & Estimated Settlement Inputs */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <CurrencyAmountInput
             id="prowlx-crypto-amount"
@@ -344,11 +343,7 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
 
           <CurrencyAmountInput
             id="prowlx-ngn-reference"
-            label={
-              p2p.freshness === 'manual'
-                ? 'Manual operator NGN reference'
-                : 'Indicative NGN settlement'
-            }
+            label="Estimated Amount (NGN)"
             assetCode="NGN"
             assetAccentClass="text-[#D4AF37]"
             disabled={!canComputeNgn}
@@ -357,21 +352,21 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
             onValueChange={handleNgnChange}
             placeholder={
               p2pLoading
-                ? 'Checking P2P rates…'
+                ? 'Checking reference rate…'
                 : canComputeNgn
                   ? '0'
-                  : 'Request a live quote'
+                  : 'Rate Confirmed on Request'
             }
             footerText={
               <>
                 {spotUsdtUnit !== null
                   ? `${formatCurrencyValue(spotUsdtUnit, 'USDT')} · ${market.spotSourceLabel}${
-                      market.isStale ? ' (Stale)' : ''
+                      market.isStale ? ' (Cached)' : ''
                     }`
-                  : 'Spot feed unavailable'}
+                  : 'Market price unavailable'}
                 {p2p.available
                   ? ` · ${p2p.sourceLabel}`
-                  : ' · Request a live quote'}
+                  : ' · Rate Confirmed on Request'}
               </>
             }
           />
@@ -379,7 +374,7 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
 
         {/* Optional Note */}
         <Field
-          label="Note for the operator"
+          label="Note"
           optionalTag="Optional"
           htmlFor="prowlx-order-note"
         >
@@ -391,15 +386,15 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
             onChange={(e) => setNotes(e.target.value)}
             clearable
             onClear={() => setNotes('')}
-            placeholder="Timing or settlement preference"
+            placeholder="Preferred timing or payment details"
           />
         </Field>
 
-        {/* Indicative Quote Engine Breakdown */}
+        {/* Estimated Quote Breakdown */}
         <div className="space-y-2 rounded-2xl bg-[#05040A]/70 p-4 text-xs ring-1 ring-white/5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[#8D899E]">
-              Spot Valuation (
+              Estimated Market Value (
               <FinancialNumber
                 value={
                   indicativeUsdtValuation !== null
@@ -416,33 +411,33 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
                 />
               </span>
             ) : (
-              <span className="font-medium text-[#D4AF37]">Request a live quote</span>
+              <span className="font-medium text-[#D4AF37]">Rate Confirmed on Request</span>
             )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9A96AA]">
             <span>
-              USDT/NGN Reference:{' '}
+              Reference Rate:{' '}
               {p2p.available ? (
                 <FinancialNumber
                   value={
                     quote.direction === 'buy'
-                      ? `Customer Buy (${formatCurrencyValue(
+                      ? `Buy Rate (${formatCurrencyValue(
                           p2p.merchantSellUsdtNgn,
                           'NGN'
                         )})`
-                      : `Customer Sell (${formatCurrencyValue(
+                      : `Sell Rate (${formatCurrencyValue(
                           p2p.merchantBuyUsdtNgn,
                           'NGN'
                         )})`
                   }
                 />
               ) : (
-                'Request a live quote'
+                'Confirmed directly on WhatsApp'
               )}
             </span>
             <span className="font-mono-tabular">
-              {p2p.sourceLabel} · {p2p.freshness}
+              {p2p.sourceLabel}
               {p2p.lastUpdated ? ` · ${formatTimestamp(p2p.lastUpdated)}` : ''}
             </span>
           </div>
@@ -464,10 +459,10 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
           <MagneticButton
             type="submit"
             cursorMode="cta"
-            cursorLabel="Quote"
+            cursorLabel="Continue"
             className="group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-[#E8E8F0] px-7 py-3 text-sm font-semibold text-[#05040A] transition-colors hover:bg-white whitespace-nowrap shrink-0"
           >
-            <span>Request WhatsApp Quote</span>
+            <span>Continue on WhatsApp</span>
             <ArrowRight
               className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
               aria-hidden="true"

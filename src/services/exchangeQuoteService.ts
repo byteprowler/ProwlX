@@ -296,7 +296,7 @@ export function calculateCustomerSellQuote(
       input.asset,
       input.cryptoAmount,
       input.p2p,
-      'Amount is below minimum desk trading cost.'
+      'Amount is below the minimum trade size.'
     );
   }
 

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ExchangeTerminal } from '@/src/features/exchange/ExchangeTerminal';
 import { BUSINESS_CONFIG } from '@/src/config/business';
+import { SHOW_DEVELOPMENT_INSPECTION_CONTROLS } from '@/src/config/devFlags';
 import { useExperience } from '@/src/context/ExperienceContext';
 import { StageGestureSurface } from '@/src/components/common/StageGestureSurface';
 import { CryptoSymbol, ExchangeDirection, MarketFeedState } from '@/src/types';
@@ -103,7 +104,7 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
           <StageGestureSurface
             target="token"
             onSwipe={cycleAsset}
-            ariaLabel={`Interactive 3D token stage for ${selectedAsset}`}
+            ariaLabel={`Interactive preview for ${selectedAsset}`}
             className="flex min-h-[260px] flex-col justify-between sm:min-h-[300px] lg:col-span-5 lg:min-h-[600px]"
           >
             <div ref={headerRef} className="pointer-events-auto max-w-md">
@@ -112,85 +113,87 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
                 direction="left"
                 className="text-[11px] font-medium tracking-widest text-[#A855F7] sm:text-xs"
               >
-                CRYPTOCURRENCY EXCHANGE DESK
+                BUY &amp; SELL CRYPTO
               </AnimatedLabel>
               <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-5xl">
+                Buy &amp; Sell{' '}
                 <AssetNameTransition
                   assetKey={selectedAsset}
                   orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
                 >
                   {selectedAsset}
-                </AssetNameTransition>{' '}
-                Direct Terminal
+                </AssetNameTransition>
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-[#9A96AA] sm:mt-3">
-                Drag the 3D token to inspect it while preparing your NGN buy or
-                sell request.
+                Select your cryptocurrency, choose a network, and request a
+                confirmed quote directly on WhatsApp.
               </p>
             </div>
 
-            <div className="pointer-events-auto mt-6 flex flex-wrap items-center gap-1 self-start rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0] sm:mt-8">
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => cycleAsset(-1)}
-                aria-label="Previous token"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <Tooltip content="Rotate left">
+            {SHOW_DEVELOPMENT_INSPECTION_CONTROLS && (
+              <div className="pointer-events-auto mt-6 flex flex-wrap items-center gap-1 self-start rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0] sm:mt-8">
                 <button
                   type="button"
                   data-cursor="cta"
-                  onClick={() => nudgeTokenRotation(-0.65)}
-                  aria-label="Rotate token left"
+                  onClick={() => cycleAsset(-1)}
+                  aria-label="Previous token"
                   className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
-              </Tooltip>
-              <span className="px-2 font-mono-tabular text-white whitespace-nowrap">
-                <AssetNameTransition
-                  assetKey={selectedAsset}
-                  orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
-                >
-                  {selectedAsset}
-                </AssetNameTransition>{' '}
-                · Drag to inspect
-              </span>
-              <Tooltip content="Rotate right">
+                <Tooltip content="Rotate left">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => nudgeTokenRotation(-0.65)}
+                    aria-label="Rotate token left"
+                    className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+                <span className="px-2 font-mono-tabular text-white whitespace-nowrap">
+                  <AssetNameTransition
+                    assetKey={selectedAsset}
+                    orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+                  >
+                    {selectedAsset}
+                  </AssetNameTransition>{' '}
+                  · Drag to inspect
+                </span>
+                <Tooltip content="Rotate right">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => nudgeTokenRotation(0.65)}
+                    aria-label="Rotate token right"
+                    className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
                 <button
                   type="button"
                   data-cursor="cta"
-                  onClick={() => nudgeTokenRotation(0.65)}
-                  aria-label="Rotate token right"
+                  onClick={() => cycleAsset(1)}
+                  aria-label="Next token"
                   className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
                 >
-                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
-              </Tooltip>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => cycleAsset(1)}
-                aria-label="Next token"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <Tooltip content="Reset orientation">
-                <button
-                  type="button"
-                  data-cursor="cta"
-                  onClick={() => resetTokenOrientation()}
-                  aria-label="Reset token orientation"
-                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </Tooltip>
-            </div>
+                <Tooltip content="Reset orientation">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => resetTokenOrientation()}
+                    aria-label="Reset token orientation"
+                    className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              </div>
+            )}
           </StageGestureSurface>
 
           <div className="lg:col-span-7">
@@ -205,16 +208,16 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
         <div className="pointer-events-auto mt-14 grid grid-cols-1 gap-8 border-t border-white/10 pt-10 md:grid-cols-3 lg:mt-16">
           <div>
             <p className="text-xs font-semibold text-[#E8E8F0]">
-              Compatible Network Guard
+              Verified Networks
             </p>
             <p className="mt-2 text-xs leading-relaxed text-[#9A96AA]">
-              Only blockchain rails verified for your chosen cryptocurrency are
-              displayed to prevent cross-chain errors.
+              Only blockchain networks verified for your chosen cryptocurrency
+              are shown to help prevent transfer errors.
             </p>
           </div>
           <div>
             <p className="text-xs font-semibold text-[#E8E8F0]">
-              Manual Operator Confirmation
+              Manually Confirmed Transaction
             </p>
             <p className="mt-2 text-xs leading-relaxed text-[#9A96AA]">
               {BUSINESS_CONFIG.policies.manualConfirmationNotice}
@@ -229,7 +232,7 @@ export const ExchangePage: React.FC<ExchangePageProps> = ({ market }) => {
               data-cursor="navigation"
               className="prowlx-link-underline group mt-3 inline-flex min-h-[36px] w-fit items-center gap-1.5 text-xs font-semibold text-[#C084FC] transition-colors hover:text-white"
             >
-              <span>Explore Live Global Reference Board</span>
+              <span>View Live Market Prices</span>
               <ArrowRight
                 className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"

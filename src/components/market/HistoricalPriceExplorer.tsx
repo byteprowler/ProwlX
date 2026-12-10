@@ -422,11 +422,11 @@ export const HistoricalPriceExplorer: React.FC<HistoricalPriceExplorerProps> = (
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-semibold tracking-wider text-[#A855F7]">
-              HISTORICAL EXPLORER
+              PRICE HISTORY
             </span>
             <span className="text-white/25" aria-hidden="true">·</span>
             <span className="text-xs text-[#8D899E]">
-              {isCompareMode ? 'Normalized % Return' : 'Observed Spot Series'} ·{' '}
+              {isCompareMode ? 'Percentage comparison' : 'Historical USD prices'} ·{' '}
               {activeTimeframeMeta?.granularityLabel}
               {seriesState?.sourceLabel ? ` · ${seriesState.sourceLabel}` : ''}
             </span>
@@ -588,15 +588,15 @@ export const HistoricalPriceExplorer: React.FC<HistoricalPriceExplorerProps> = (
           <div className="space-y-3 py-2" aria-busy="true">
             <Skeleton className="h-[220px] w-full rounded-2xl" />
             <div className="flex items-center justify-between">
-              <LoadingIndicator label={`Fetching ${selectedAsset} ${timeframe} CoinGecko ticks…`} />
+              <LoadingIndicator label={`Loading ${selectedAsset} ${timeframe} price history…`} />
             </div>
           </div>
         ) : seriesState && seriesState.points.length < 2 ? (
           seriesState.status === 'empty' ? (
             <EmptyState
               compact
-              title={`No ${timeframe} observations returned for ${selectedAsset}`}
-              description="Try another timeframe window or retry fetching CoinGecko market history."
+              title={`No ${timeframe} price history available for ${selectedAsset}`}
+              description="Try another timeframe or retry loading price history."
               action={
                 <Button
                   variant="secondary"
@@ -794,7 +794,7 @@ export const HistoricalPriceExplorer: React.FC<HistoricalPriceExplorerProps> = (
                 </span>
               </div>
               <span className="text-[11px] text-[#777484]">
-                Hover, drag, or use ←/→ arrow keys to inspect observed points
+                Hover, drag, or use ←/→ arrow keys to view historical prices
               </span>
             </div>
           </div>

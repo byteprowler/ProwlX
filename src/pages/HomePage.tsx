@@ -20,6 +20,7 @@ import {
   getAssetConfig,
   getNetworksForAsset,
 } from '@/src/config/business';
+import { SHOW_DEVELOPMENT_INSPECTION_CONTROLS } from '@/src/config/devFlags';
 import { formatCurrencyValue } from '@/src/services/marketData';
 import { MarketTicker } from '@/src/components/market/MarketTicker';
 import { MagneticButton, MagneticLink } from '@/src/components/common/MagneticButton';
@@ -243,7 +244,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               direction="left"
               className="text-[11px] font-medium tracking-[0.18em] text-[#C084FC] sm:text-xs sm:tracking-[0.22em]"
             >
-              CRYPTOCURRENCY &amp; DIGITAL GIFT CARDS · NGN SETTLEMENT
+              CRYPTOCURRENCY &amp; DIGITAL GIFT CARDS
             </AnimatedLabel>
 
             <HeroKineticHeadline ref={headlineRef} />
@@ -257,8 +258,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               ref={heroDescRef}
               className="pointer-events-auto max-w-md text-sm leading-relaxed text-[#D0CCE0] sm:text-base drop-shadow-[0_2px_16px_rgba(3,3,5,0.9)]"
             >
-              Explore physical-grade digital tokens and gift cards in real-time
-              3D space, then settle directly in Naira with the ProwlX desk.
+              Buy crypto. Sell crypto. Shop gift cards.
             </p>
 
             {/* Visually invisible positioning wrapper — two completely independent floating CTA pills */}
@@ -297,7 +297,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-[#E8E8F0] px-6 py-3 text-sm font-semibold text-[#05040A] shadow-[0_12px_32px_rgba(0,0,0,0.45)] transition-all duration-200 hover:scale-[1.03] hover:bg-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C084FC] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05040A] whitespace-nowrap shrink-0 sm:px-7"
               >
                 <span className="inline-block transition-transform duration-200 group-hover:translate-x-[1px]">
-                  Explore Assets
+                  Start Trading
                 </span>
                 <ArrowDown
                   className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5 group-focus-visible:translate-y-0.5"
@@ -309,7 +309,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 to="/gift-cards"
                 strength={0.16}
                 cursorMode="cta"
-                cursorLabel="Showroom"
+                cursorLabel="Gift Cards"
                 onMouseEnter={() => {
                   heroActionFocusRef.current = 'giftcards';
                 }}
@@ -332,7 +332,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="group inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#0B0A10]/90 px-5 py-3 text-sm font-medium text-white shadow-[0_12px_32px_rgba(0,0,0,0.45)] ring-1 ring-white/10 transition-all duration-200 hover:scale-[1.02] hover:bg-[#161322] hover:ring-[#D4AF37]/40 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#05040A] whitespace-nowrap shrink-0 sm:px-6"
               >
                 <span className="inline-block transition-transform duration-200 group-hover:translate-x-[1px]">
-                  Gift Card Showroom
+                  Explore Gift Cards
                 </span>
                 <ArrowUpRight
                   className="h-4 w-4 text-[#D4AF37] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
@@ -357,93 +357,95 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* ACT II: INTERACTIVE CRYPTOCURRENCY COLLECTION */}
+      {/* ACT II: CRYPTOCURRENCY SELECTION */}
       <section
         id="tokens"
         ref={tokensRef}
-        aria-label="Interactive Cryptocurrency Exploration"
+        aria-label="Supported Cryptocurrencies"
         className="scroll-mt-24 relative flex min-h-[95vh] items-center px-4 py-16 sm:px-8 sm:py-24 lg:px-12"
       >
         <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-          {/* Open 3D Token Viewport Left (Mobile stage stays open at top with swipe/drag support) */}
+          {/* Open Interactive Cryptocurrency Stage Left */}
           <StageGestureSurface
             target="token"
             onSwipe={cycleToken}
-            ariaLabel={`Interactive 3D stage for ${selectedAsset}`}
+            ariaLabel={`Interactive preview for ${selectedAsset}`}
             className="min-h-[260px] sm:min-h-[320px] lg:min-h-[340px] lg:col-span-6 flex flex-col justify-end"
           >
-            <div className="pointer-events-auto inline-flex w-fit flex-wrap items-center gap-1 rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0]">
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => cycleToken(-1)}
-                aria-label="Previous token"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <Tooltip content="Rotate left">
+            {SHOW_DEVELOPMENT_INSPECTION_CONTROLS && (
+              <div className="pointer-events-auto inline-flex w-fit flex-wrap items-center gap-1 rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0]">
                 <button
                   type="button"
                   data-cursor="cta"
-                  onClick={() => nudgeTokenRotation(-0.65)}
-                  aria-label="Rotate token left"
+                  onClick={() => cycleToken(-1)}
+                  aria-label="Previous token"
                   className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
-              </Tooltip>
-              <span className="px-2 font-mono-tabular text-white whitespace-nowrap">
-                <AssetNameTransition
-                  assetKey={selectedAsset}
-                  orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
-                >
-                  {selectedAsset}
-                </AssetNameTransition>{' '}
-                · Drag to inspect
-              </span>
-              <Tooltip content="Rotate right">
+                <Tooltip content="Rotate left">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => nudgeTokenRotation(-0.65)}
+                    aria-label="Rotate token left"
+                    className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+                <span className="px-2 font-mono-tabular text-white whitespace-nowrap">
+                  <AssetNameTransition
+                    assetKey={selectedAsset}
+                    orderIndex={TOKEN_LIST.indexOf(selectedAsset)}
+                  >
+                    {selectedAsset}
+                  </AssetNameTransition>{' '}
+                  · Drag to inspect
+                </span>
+                <Tooltip content="Rotate right">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => nudgeTokenRotation(0.65)}
+                    aria-label="Rotate token right"
+                    className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
                 <button
                   type="button"
                   data-cursor="cta"
-                  onClick={() => nudgeTokenRotation(0.65)}
-                  aria-label="Rotate token right"
+                  onClick={() => cycleToken(1)}
+                  aria-label="Next token"
                   className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
                 >
-                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
-              </Tooltip>
-              <button
-                type="button"
-                data-cursor="cta"
-                onClick={() => cycleToken(1)}
-                aria-label="Next token"
-                className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <Tooltip content="Reset orientation">
-                <button
-                  type="button"
-                  data-cursor="cta"
-                  onClick={() => resetTokenOrientation()}
-                  aria-label="Reset token orientation"
-                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </Tooltip>
-            </div>
+                <Tooltip content="Reset orientation">
+                  <button
+                    type="button"
+                    data-cursor="cta"
+                    onClick={() => resetTokenOrientation()}
+                    aria-label="Reset token orientation"
+                    className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              </div>
+            )}
           </StageGestureSurface>
 
-          {/* Interactive Token Inspector Panel Right */}
+          {/* Cryptocurrency Details Panel Right */}
           <div ref={tokensHeadingRef} className="pointer-events-auto lg:col-span-6">
             <AnimatedLabel
               trigger="inView"
               direction="left"
               className="text-xs font-medium tracking-widest text-[#A855F7]"
             >
-              01 · INTERACTIVE CRYPTOCURRENCY GALLERY
+              01 · CRYPTOCURRENCY
             </AnimatedLabel>
 
             <h2 className="mt-3 font-display text-4xl font-bold text-white sm:text-6xl">
@@ -465,13 +467,14 @@ export const HomePage: React.FC<HomePageProps> = ({
               </AssetNameTransition>
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-2">
+            <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Choose cryptocurrency">
               {TOKEN_LIST.map((sym) => {
                 const active = sym === selectedAsset;
                 return (
                   <button
                     key={sym}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => {
                       setSelectedAsset(sym);
                       resetTokenOrientation();
@@ -490,7 +493,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             <div className="mt-8 grid grid-cols-2 gap-6 border-y border-white/10 py-6 sm:grid-cols-3">
               <div>
-                <p className="text-xs text-[#9A96AA]">Indicative USD</p>
+                <p className="text-xs text-[#9A96AA]">Live USD Reference</p>
                 <p className="mt-1 font-mono-tabular text-xl font-semibold text-white">
                   <FinancialNumber
                     value={
@@ -535,7 +538,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </p>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <p className="text-xs text-[#9A96AA]">Supported Rails</p>
+                <p className="text-xs text-[#9A96AA]">Supported Networks</p>
                 <p className="mt-1 font-mono-tabular text-sm font-medium text-[#D4AF37]">
                   <AssetNameTransition
                     assetKey={`${selectedAsset}-rails`}
@@ -583,29 +586,29 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* ACT III: INTEGRATED EXCHANGE TERMINAL */}
+      {/* ACT III: BUY & SELL CRYPTO */}
       <section
         id="exchange"
         ref={exchangeRef}
-        aria-label="Cryptocurrency Exchange Terminal"
+        aria-label="Buy & Sell Crypto"
         className="scroll-mt-24 relative flex min-h-[95vh] items-center px-4 py-16 sm:px-8 sm:py-24 lg:px-12"
       >
         <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
           <StageGestureSurface
             target="token"
             onSwipe={cycleToken}
-            ariaLabel={`3D preview stage for ${selectedAsset} exchange`}
+            ariaLabel={`Interactive preview for ${selectedAsset}`}
             className="min-h-[210px] sm:min-h-[240px] lg:col-span-5 flex flex-col justify-end"
           >
             <div ref={exchangeHeadingRef} className="pointer-events-auto max-w-sm">
               <KineticHeading
                 treatment="orbital-sweep"
                 scrollDrift
-                eyebrow="02 · DIRECT NGN QUOTE TERMINAL"
+                eyebrow="02 · BUY & SELL CRYPTO"
                 eyebrowClassName="text-xs font-medium tracking-widest text-[#D4AF37]"
-                title="Connected directly to your selected 3D asset."
+                title="Straightforward quotes, personally confirmed."
                 titleClassName="mt-2 font-display text-3xl font-bold text-white sm:text-4xl"
-                subtitle="Switch assets or Buy/Sell direction in the terminal to transform the live sculpture beside it."
+                subtitle="Choose your cryptocurrency, select a network, and request a live quote directly on WhatsApp."
                 subtitleClassName="mt-3 text-sm leading-relaxed text-[#9A96AA]"
               />
             </div>
@@ -617,77 +620,89 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* ACT IV: 3D GIFT CARD SHOWROOM */}
+      {/* ACT IV: GIFT CARDS */}
       <section
         id="giftcards"
         ref={giftcardsRef}
-        aria-label="3D Digital Gift Card Showroom"
+        aria-label="Gift Cards"
         className="scroll-mt-24 relative flex min-h-[95vh] items-center px-4 py-16 sm:px-8 sm:py-24 lg:px-12"
       >
         <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
           <StageGestureSurface
             target="card"
             onSwipe={cycleCard}
-            ariaLabel="Interactive 3D gift card showroom preview"
+            ariaLabel="Interactive gift card preview"
             className="min-h-[260px] sm:min-h-[320px] lg:col-span-6 flex flex-col justify-end"
           >
             <div ref={giftcardsHeadingRef} className="pointer-events-auto max-w-md space-y-4">
               <KineticHeading
                 treatment="slab-shift"
-                eyebrow="03 · 3D GIFT CARD SHOWROOM"
+                eyebrow="03 · GIFT CARDS"
                 eyebrowClassName="text-xs font-medium tracking-widest text-[#C084FC]"
-                title="Brand-authentic digital cards."
+                title="Gift Cards from Your Favourite Brands."
                 titleClassName="mt-2 font-display text-3xl font-bold text-white sm:text-5xl"
-                subtitle="Select any card in the curved exhibition to step it forward, drag to inspect finishes, or flip to view regional terms."
+                subtitle="Browse popular brands, choose a region and amount, and request your card directly."
                 subtitleClassName="mt-3 text-sm leading-relaxed text-[#9A96AA]"
               />
 
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0]">
-                <button
-                  type="button"
-                  onClick={() => cycleCard(-1)}
-                  aria-label="Previous gift card"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <Tooltip content="Rotate left">
+              {SHOW_DEVELOPMENT_INSPECTION_CONTROLS ? (
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#0B0A10]/88 px-2 py-1.5 text-xs text-[#A09CB0]">
                   <button
                     type="button"
-                    onClick={() => nudgeCardRotation(-0.65)}
-                    aria-label="Rotate gift card left"
+                    onClick={() => cycleCard(-1)}
+                    aria-label="Previous gift card"
                     className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
-                </Tooltip>
+                  <Tooltip content="Rotate left">
+                    <button
+                      type="button"
+                      onClick={() => nudgeCardRotation(-0.65)}
+                      aria-label="Rotate gift card left"
+                      className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </Tooltip>
+                  <button
+                    type="button"
+                    onClick={() => setCardFlipped((prev) => !prev)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap"
+                  >
+                    <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <DirectionalText text={cardFlipped ? 'Front' : 'Flip'} />
+                  </button>
+                  <Tooltip content="Rotate right">
+                    <button
+                      type="button"
+                      onClick={() => nudgeCardRotation(0.65)}
+                      aria-label="Rotate gift card right"
+                      className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                    >
+                      <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </Tooltip>
+                  <button
+                    type="button"
+                    onClick={() => cycleCard(1)}
+                    aria-label="Next gift card"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
+                  data-cursor="cta"
                   onClick={() => setCardFlipped((prev) => !prev)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#0B0A10]/88 px-4 py-2 text-xs font-medium text-white ring-1 ring-white/10 transition-colors hover:bg-white/15 whitespace-nowrap"
                 >
-                  <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <DirectionalText text={cardFlipped ? 'Front' : 'Flip'} />
+                  <FlipHorizontal2 className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+                  <DirectionalText text={cardFlipped ? 'View Front' : 'Flip Card'} />
                 </button>
-                <Tooltip content="Rotate right">
-                  <button
-                    type="button"
-                    onClick={() => nudgeCardRotation(0.65)}
-                    aria-label="Rotate gift card right"
-                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                  >
-                    <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </Tooltip>
-                <button
-                  type="button"
-                  onClick={() => cycleCard(1)}
-                  aria-label="Next gift card"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 hover:text-white"
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
+              )}
             </div>
           </StageGestureSurface>
 
@@ -697,11 +712,11 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* ACT V: SETTLEMENT PROTOCOL */}
+      {/* ACT V: HOW IT WORKS */}
       <section
         id="markets"
         ref={marketsRef}
-        aria-label="Transaction Journey and Markets"
+        aria-label="How It Works"
         className="scroll-mt-24 relative px-4 py-20 sm:px-8 sm:py-24 lg:px-12"
       >
         <div className="mx-auto max-w-[1440px]">
@@ -713,13 +728,13 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section
         id="contact"
         ref={contactRef}
-        aria-label="Direct Desk Launch"
+        aria-label="Contact ProwlX"
         className="scroll-mt-24 relative px-4 py-20 sm:px-8 sm:py-28 lg:px-12"
       >
         <div className="pointer-events-auto mx-auto max-w-[1440px] text-center">
           <KineticHeading
             treatment="focus-depth"
-            eyebrow="PROWLX OPERATOR DESK"
+            eyebrow="PROWLX"
             eyebrowClassName="text-xs font-medium tracking-[0.24em] text-[#D4AF37]"
             title="Ready to exchange crypto or acquire a digital gift card?"
             titleClassName="mx-auto mt-4 max-w-4xl font-display text-3xl font-bold tracking-tight text-white sm:text-6xl text-balance"
@@ -731,7 +746,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               cursorLabel="Exchange"
               className="group inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#E8E8F0] px-7 py-3 text-sm font-semibold text-[#05040A] transition-all duration-200 hover:scale-[1.03] hover:bg-white"
             >
-              <span>Open Crypto Terminal</span>
+              <span>Buy &amp; Sell Crypto</span>
               <ArrowRight
                 className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
@@ -740,7 +755,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <MagneticLink
               to="/contact"
               cursorMode="navigation"
-              cursorLabel="Enquire"
+              cursorLabel="Contact"
               className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-[#0B0A10]/85 px-7 py-3 text-sm font-medium text-white ring-1 ring-white/10 transition-colors hover:bg-white/15"
             >
               <span>Direct Enquiry</span>

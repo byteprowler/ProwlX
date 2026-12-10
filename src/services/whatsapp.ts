@@ -24,7 +24,7 @@ export function buildWhatsAppDispatch(message: string): WhatsAppDispatchResult {
       url: null,
       message,
       configNotice:
-        'Operator WhatsApp number is not configured in src/config/business.ts yet. Copy the formatted request below and configure whatsappNumber for one-click WhatsApp dispatch.',
+        'Direct WhatsApp dispatch is not configured yet. Copy the formatted message below to share manually.',
     };
   }
 

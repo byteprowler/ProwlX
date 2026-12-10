@@ -29,8 +29,8 @@ export const QuotePreviewModal: React.FC<QuotePreviewModalProps> = ({
       await navigator.clipboard.writeText(dispatch.message);
       setCopied(true);
       toast({
-        title: 'WhatsApp payload copied',
-        description: 'Paste this structured request into your chat with the ProwlX operator.',
+        title: 'Message copied',
+        description: 'Paste this message into your WhatsApp chat with ProwlX.',
         tone: 'success',
       });
       window.setTimeout(() => setCopied(false), 2200);
@@ -48,9 +48,9 @@ export const QuotePreviewModal: React.FC<QuotePreviewModalProps> = ({
     <Dialog
       open={Boolean(open && dispatch)}
       onClose={onClose}
-      eyebrow="Manual Quote Dispatch"
+      eyebrow="Request Summary"
       title={title}
-      closeLabel="Close quote preview"
+      closeLabel="Close summary"
       footer={
         <>
           <Button
@@ -102,7 +102,7 @@ export const QuotePreviewModal: React.FC<QuotePreviewModalProps> = ({
 
           <div className={!dispatch.isConfigured && dispatch.configNotice ? 'mt-4' : ''}>
             <p className="mb-2 text-xs text-[#8D899E]">
-              Formatted WhatsApp request payload
+              Formatted WhatsApp message
             </p>
             <pre className="prowlx-scrollbar max-h-64 overflow-y-auto whitespace-pre-wrap rounded-2xl bg-[#05040A] p-4 font-mono-tabular text-xs leading-relaxed text-[#E8E8F0] ring-1 ring-white/5">
               {dispatch.message}
@@ -110,8 +110,8 @@ export const QuotePreviewModal: React.FC<QuotePreviewModalProps> = ({
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-[#777484]">
-            Transactions are never settled automatically on this site. The
-            operator confirms your live NGN rate and transfer steps in chat.
+            Transactions are never settled automatically on this site. Our team
+            confirms your live NGN rate and transfer steps in WhatsApp.
           </p>
         </>
       )}

@@ -31,12 +31,12 @@ export const Footer: React.FC = () => {
           <div className="md:col-span-5">
             <ProwlXLogo size={26} tone="violet" />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#8D899E]">
-              {brand.tagline} Independent Nigerian digital asset exchange desk for
-              cryptocurrency trades and digital gift card purchases settled in NGN.
+              {brand.tagline} Independent digital asset exchange for buying and
+              selling cryptocurrency and purchasing digital gift cards.
             </p>
             {hasHours && (
               <p className="mt-2 text-xs text-[#E8E8F0]">
-                Desk Hours: {contact.operatingHours}
+                Support Hours: {contact.operatingHours}
               </p>
             )}
           </div>

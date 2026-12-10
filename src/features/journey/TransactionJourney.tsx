@@ -10,22 +10,22 @@ const STAGES = [
   {
     index: '01',
     title: 'Select',
-    summary: 'Choose your digital asset, compatible rail, or gift card.',
+    summary: 'Choose your cryptocurrency, compatible network, or digital gift card.',
   },
   {
     index: '02',
     title: 'Request',
-    summary: 'Generate a clean WhatsApp quote payload with exact parameters.',
+    summary: 'Review your order details and open a pre-filled WhatsApp message.',
   },
   {
     index: '03',
     title: 'Confirm',
-    summary: 'Verify live NGN settlement terms directly with the operator.',
+    summary: 'Receive your live rate and payment instructions directly in chat.',
   },
   {
     index: '04',
     title: 'Complete',
-    summary: 'Execute and settle manually with direct operator confirmation.',
+    summary: 'Complete your transfer with personal confirmation at every step.',
   },
 ];
 
@@ -66,14 +66,13 @@ export const TransactionJourney: React.FC = () => {
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <KineticHeading
           treatment="horizon-expand"
-          eyebrow="Settlement Protocol"
+          eyebrow="How It Works"
           eyebrowClassName="text-xs font-medium text-[#A855F7]"
-          title="Direct human execution, zero custodial lock-in."
+          title="Direct trading, personally confirmed."
           titleClassName="mt-2 font-display text-3xl font-semibold text-white sm:text-5xl text-balance"
         />
         <p className="max-w-md text-sm leading-relaxed text-[#8D899E]">
-          Every transaction moves through four explicit checkpoints directly with
-          the operator.
+          Every cryptocurrency trade and gift card request follows four simple steps.
         </p>
       </div>
 

@@ -105,13 +105,13 @@ export const BUSINESS_CONFIG: BusinessConfig = {
     tagline: 'Value Never Sleeps.',
     identity: 'The Digital Predator',
     philosophy: 'Nocturnal Futurism',
-    regionFocus: 'Nigeria · Direct NGN Settlement',
+    regionFocus: 'Independent Digital Asset Exchange',
     settlementCurrency: 'NGN',
     supportedFiats: ['NGN', 'USD'],
   },
 
   contact: {
-    // Configure operator WhatsApp number in international digits without "+" (e.g. "234XXXXXXXXXX")
+    // Configure team WhatsApp number in international digits without "+" (e.g. "234XXXXXXXXXX")
     whatsappNumber: '',
     email: '',
     socials: [],
@@ -120,27 +120,27 @@ export const BUSINESS_CONFIG: BusinessConfig = {
 
   policies: {
     manualConfirmationNotice:
-      'All ProwlX transactions are manually quoted, confirmed, and settled directly with the operator. Nothing on this interface executes automatically or holds custody of funds.',
+      'All ProwlX transactions are manually confirmed before settlement. Nothing on this website executes automatically or holds your funds.',
     noGiftCardPurchaseFromCustomersNotice:
-      'ProwlX sells digital gift cards to customers and does not currently purchase gift cards from customers.',
+      'ProwlX sells digital gift cards to customers only — we do not buy gift cards from customers or request redemption codes.',
     forexFutureNotice:
-      'Foreign exchange desk services are not currently active.',
+      'Foreign exchange services are not currently active.',
     securityBoundaryNotice:
       'ProwlX will never request wallet seed phrases, private keys, gift card redemption PINs, or banking passwords.',
     indicativeRateDisclaimer:
-      'Spot market valuations and P2P or manual NGN references are shown for orientation only and are never executable quotes. Every order requires manual operator confirmation via WhatsApp.',
+      'Market prices and NGN estimates are shown for orientation only and are not binding quotes. Final rates are confirmed directly on WhatsApp.',
   },
 
   limits: {
     minOrderUsdEquivalent: 10,
     maxOrderUsdEquivalent: 50000,
-    note: 'Large block orders above standard desk guidance can still be quoted directly with the operator.',
+    note: 'Large or custom transactions above standard limits can still be quoted directly on WhatsApp.',
   },
 
   exchangeRate: {
     mode: 'operator_quoted',
     summary:
-      'Live desk quotes are calculated manually at request time based on spot liquidity, P2P market depth, order size, and NGN settlement rail.',
+      'Quotes are calculated and confirmed personally on request based on current market conditions, order size, and your selected network.',
   },
 
   marketProviders: {
@@ -152,7 +152,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
     customerBuyUsdtNgn: null,
     customerSellUsdtNgn: null,
     updatedAt: null,
-    note: 'Manual operator reference rate (not a live Bybit P2P feed). Final settlement confirmed on WhatsApp.',
+    note: 'Reference rate only. Final rate is confirmed directly on WhatsApp.',
   },
 
   quotePricing: {
@@ -167,7 +167,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       id: 'bitcoin',
       name: 'Bitcoin Mainnet',
       shortLabel: 'BTC',
-      note: 'Native Bitcoin settlement network',
+      note: 'Native Bitcoin network',
     },
     erc20: {
       id: 'erc20',
@@ -179,31 +179,31 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       id: 'trc20',
       name: 'Tron (TRC20)',
       shortLabel: 'TRC20',
-      note: 'Low-fee Tron token rail',
+      note: 'Low-fee Tron network',
     },
     bep20: {
       id: 'bep20',
       name: 'BNB Smart Chain (BEP20)',
       shortLabel: 'BEP20',
-      note: 'BNB Smart Chain rail',
+      note: 'BNB Smart Chain network',
     },
     spl: {
       id: 'spl',
       name: 'Solana (SPL)',
       shortLabel: 'SPL',
-      note: 'High-throughput Solana network',
+      note: 'Fast Solana network',
     },
     arbitrum: {
       id: 'arbitrum',
       name: 'Arbitrum One',
       shortLabel: 'ARB',
-      note: 'Ethereum Layer-2 rollup',
+      note: 'Ethereum Layer-2 network',
     },
     base: {
       id: 'base',
       name: 'Base',
       shortLabel: 'BASE',
-      note: 'Optimistic Ethereum Layer-2',
+      note: 'Ethereum Layer-2 network',
     },
   },
 
@@ -217,7 +217,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       supportedNetworks: ['trc20', 'erc20', 'bep20', 'spl', 'arbitrum'],
       minAmount: 10,
       maxAmount: 50000,
-      description: 'Dollar-pegged liquidity rail for NGN settlement and digital commerce.',
+      description: 'Dollar-pegged stablecoin across major supported blockchain networks.',
     },
     {
       symbol: 'BTC',
@@ -228,7 +228,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       supportedNetworks: ['bitcoin'],
       minAmount: 0.0002,
       maxAmount: 2,
-      description: 'Primary decentralized settlement asset on native Bitcoin rails.',
+      description: 'Leading decentralized cryptocurrency on the native Bitcoin network.',
     },
     {
       symbol: 'ETH',
@@ -239,7 +239,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       supportedNetworks: ['erc20', 'arbitrum', 'base'],
       minAmount: 0.005,
       maxAmount: 25,
-      description: 'Programmable settlement network across mainnet and L2 rollups.',
+      description: 'Programmable cryptocurrency across Ethereum mainnet and Layer-2 networks.',
     },
     {
       symbol: 'SOL',
@@ -250,7 +250,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       supportedNetworks: ['spl'],
       minAmount: 0.1,
       maxAmount: 300,
-      description: 'Sub-second Layer-1 execution on the native Solana network.',
+      description: 'High-speed cryptocurrency on the native Solana network.',
     },
     {
       symbol: 'BNB',
@@ -261,7 +261,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       supportedNetworks: ['bep20'],
       minAmount: 0.02,
       maxAmount: 100,
-      description: 'Native asset powering BNB Smart Chain settlements.',
+      description: 'Native asset for BNB Smart Chain transactions.',
     },
     {
       symbol: 'USDC',
@@ -272,7 +272,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       supportedNetworks: ['erc20', 'spl', 'arbitrum', 'base', 'bep20'],
       minAmount: 10,
       maxAmount: 50000,
-      description: 'Multi-chain dollar stablecoin across Ethereum L2, Solana, and BSC.',
+      description: 'Multi-chain dollar stablecoin across major supported networks.',
     },
   ],
 
@@ -285,7 +285,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       regions: ['US', 'UK', 'CA'],
       denominations: [25, 50, 100, 200],
       currencySymbol: '$',
-      availabilityNote: 'Confirm region stock with operator',
+      availabilityNote: 'Region availability confirmed on request',
       accentHex: '#A855F7',
       secondaryHex: '#E8E8F0',
       tagline: 'App Store, Apple Music, iCloud+ & digital services',
@@ -298,7 +298,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       regions: ['US', 'UK', 'EU'],
       denominations: [20, 50, 100],
       currencySymbol: '$',
-      availabilityNote: 'Confirm region stock with operator',
+      availabilityNote: 'Region availability confirmed on request',
       accentHex: '#7C3AED',
       secondaryHex: '#C084FC',
       tagline: 'PC game library, add-ons & community market credit',
@@ -311,10 +311,10 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       regions: ['US', 'UK', 'DE'],
       denominations: [25, 50, 100, 250],
       currencySymbol: '$',
-      availabilityNote: 'Confirm region stock with operator',
+      availabilityNote: 'Region availability confirmed on request',
       accentHex: '#D4AF37',
       secondaryHex: '#A855F7',
-      tagline: 'Global e-commerce & digital marketplace balance',
+      tagline: 'Online shopping & digital marketplace balance',
     },
     {
       id: 'playstation',
@@ -324,7 +324,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       regions: ['US', 'UK'],
       denominations: [25, 50, 75, 100],
       currencySymbol: '$',
-      availabilityNote: 'Confirm region stock with operator',
+      availabilityNote: 'Region availability confirmed on request',
       accentHex: '#7C3AED',
       secondaryHex: '#E8E8F0',
       tagline: 'PSN wallet funding, PlayStation Plus & digital titles',
@@ -337,7 +337,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       regions: ['US', 'UK'],
       denominations: [25, 50, 100],
       currencySymbol: '$',
-      availabilityNote: 'Confirm region stock with operator',
+      availabilityNote: 'Region availability confirmed on request',
       accentHex: '#C084FC',
       secondaryHex: '#D4AF37',
       tagline: 'Xbox Game Pass, console titles & Microsoft Store credit',
@@ -350,7 +350,7 @@ export const BUSINESS_CONFIG: BusinessConfig = {
       regions: ['US', 'UK'],
       denominations: [15, 25, 50, 100],
       currencySymbol: '$',
-      availabilityNote: 'Confirm region stock with operator',
+      availabilityNote: 'Region availability confirmed on request',
       accentHex: '#A855F7',
       secondaryHex: '#D4AF37',
       tagline: 'Android apps, subscriptions, books & digital media',

@@ -58,22 +58,22 @@ export const MarketConstellationLegend: React.FC<MarketConstellationLegendProps>
 
   return (
     <aside
-      aria-label="Market Constellation Legend and Collection Scope"
+      aria-label="Explore Markets Asset Switcher and Overview"
       className="pointer-events-auto rounded-3xl bg-[#0B0A10]/85 p-5 ring-1 ring-white/10 backdrop-blur-md"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold tracking-wider text-[#A855F7]">
-          SPATIAL CONSTELLATION
+          EXPLORE MARKETS
         </p>
         <span className="font-mono-tabular text-[11px] text-[#8D899E]">
-          6 Tracked Assets
+          6 Cryptocurrencies
         </span>
       </div>
 
-      {/* Quick Asset Constellation Switcher (accessible non-WebGL & touch selector) */}
+      {/* Quick Asset Switcher (accessible non-WebGL & touch selector) */}
       <div
         role="group"
-        aria-label="Quick focus constellation asset"
+        aria-label="Select cryptocurrency to view"
         className="mt-3 grid grid-cols-3 gap-1.5"
       >
         {BUSINESS_CONFIG.cryptoAssets.map((asset) => {
@@ -101,7 +101,7 @@ export const MarketConstellationLegend: React.FC<MarketConstellationLegendProps>
               key={asset.symbol}
               type="button"
               data-cursor="token-inspect"
-              data-cursor-label={`Focus ${asset.symbol}`}
+              data-cursor-label={`Select ${asset.symbol}`}
               aria-pressed={active}
               onClick={() => onSelectAsset(asset.symbol)}
               className={`flex min-h-[38px] items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A855F7] ${
@@ -119,51 +119,43 @@ export const MarketConstellationLegend: React.FC<MarketConstellationLegendProps>
         })}
       </div>
 
-      {/* Encoding Legend */}
-      <div className="mt-4 space-y-2 border-t border-white/10 pt-3.5 text-[11px] text-[#8D899E]">
-        <div className="flex items-center justify-between gap-3">
-          <span>Token Scale</span>
-          <span className="font-mono-tabular text-[#D6D3E3]">Bounded log Market Cap</span>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span>Spatial Grouping</span>
-          <span className="font-mono-tabular text-[#D6D3E3]">L1 Arc · Stablecoin Rail</span>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span>24h Ring Marker</span>
+      {/* Plain-Language Visual Guide */}
+      <div className="mt-4 space-y-2 border-t border-white/10 pt-3.5 text-[11px] leading-relaxed text-[#8D899E]">
+        <p>
+          Select any cryptocurrency above or in the scene to view its live USD price,
+          24-hour direction, and historical chart.
+        </p>
+        <div className="flex items-center justify-between gap-3 pt-0.5">
+          <span>24h Direction</span>
           <span className="font-mono-tabular text-[#D6D3E3]">
             <span className="text-[#34D399]">▲ Up</span> ·{' '}
             <span className="text-[#F59E0B]">▼ Down</span> ·{' '}
             <span className="text-[#8D899E]">— Flat</span>
           </span>
         </div>
-        <div className="flex items-center justify-between gap-3">
-          <span>Orbital Cadence</span>
-          <span className="font-mono-tabular text-[#D6D3E3]">24h Turnover Activity</span>
-        </div>
       </div>
 
       {/* Strictly Scoped 6-Asset Collection Totals */}
       <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-3.5">
         <div className="rounded-xl bg-[#05040A]/70 px-3 py-2 ring-1 ring-white/6">
-          <p className="text-[10px] text-[#8D899E]">ProwlX Set Cap</p>
+          <p className="text-[10px] text-[#8D899E]">Combined Mkt Cap</p>
           <p className="mt-0.5 font-mono-tabular text-xs font-semibold text-white">
             {formatCompactCurrencyUsd(collectionStats.totalCapUsd)}
           </p>
         </div>
         <div className="rounded-xl bg-[#05040A]/70 px-3 py-2 ring-1 ring-white/6">
-          <p className="text-[10px] text-[#8D899E]">ProwlX 24h Vol</p>
+          <p className="text-[10px] text-[#8D899E]">24h Trading Volume</p>
           <p className="mt-0.5 font-mono-tabular text-xs font-semibold text-white">
             {formatCompactCurrencyUsd(collectionStats.totalVolUsd)}
           </p>
         </div>
       </div>
       <p className="mt-2.5 text-[10px] leading-relaxed text-[#777484]">
-        Collection breadth (6 assets):{' '}
+        24h summary across these 6 listed assets:{' '}
         {collectionStats.hasBreadth
           ? `${collectionStats.gainers} up · ${collectionStats.decliners} down`
           : 'Unavailable'}
-        . Drag spotlight sculpture or click any orbiter to inspect.
+        .
       </p>
     </aside>
   );

@@ -45,7 +45,7 @@ export const UniverseFallback: React.FC = () => {
         <div className="absolute bottom-6 left-6 text-xs font-mono-tabular text-white/25">
           {stage === 'giftcards' && activeCard
             ? activeCard.name
-            : `${selectedAsset} · Spatial Fallback`}
+            : selectedAsset}
         </div>
       )}
     </div>

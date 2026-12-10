@@ -768,9 +768,9 @@ export function getCachedGiftCardTextureSet(
   bCtx.fillStyle = isLight ? '#4B5563' : '#9CA3AF';
   bCtx.font = `600 ${Math.round(18 * sxScale)}px "JetBrains Mono", monospace`;
   bCtx.textAlign = 'center';
-  bCtx.fillText('DIGITAL ISSUE · OPERATOR CONFIRMED', width * 0.5, 178 * syScale);
+  bCtx.fillText('DIGITAL ISSUE · WHATSAPP CONFIRMED', width * 0.5, 178 * syScale);
   bCtx.font = `400 ${Math.round(15 * sxScale)}px "JetBrains Mono", monospace`;
-  bCtx.fillText('Delivered privately after WhatsApp settlement', width * 0.5, 212 * syScale);
+  bCtx.fillText('Delivered privately after WhatsApp confirmation', width * 0.5, 212 * syScale);
 
   bCtx.textAlign = 'left';
   bCtx.fillStyle = isLight ? '#111827' : '#F3F4F6';
@@ -785,7 +785,7 @@ export function getCachedGiftCardTextureSet(
   bCtx.font = `400 ${Math.round(22 * sxScale)}px Inter, sans-serif`;
   const lines = [
     '• Available for direct purchase through ProwlX.',
-    '• Denominations & stock confirmed by operator.',
+    '• Denominations & stock confirmed on WhatsApp.',
     '• ProwlX does not purchase gift cards back.',
     '• Never share redemption PINs with third parties.',
   ];
@@ -804,7 +804,7 @@ export function getCachedGiftCardTextureSet(
   bCtx.textAlign = 'right';
   bCtx.fillStyle = isLight ? '#6B7280' : '#71717A';
   bCtx.font = `500 ${Math.round(18 * sxScale)}px "JetBrains Mono", monospace`;
-  bCtx.fillText('PROWLX SHOWROOM', width - 56 * sxScale, 926 * syScale);
+  bCtx.fillText('PROWLX GIFT CARDS', width - 56 * sxScale, 926 * syScale);
 
   const backMap = new THREE.CanvasTexture(backCanvas);
   backMap.colorSpace = THREE.SRGBColorSpace;

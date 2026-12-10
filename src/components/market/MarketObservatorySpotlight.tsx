@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { BUSINESS_CONFIG } from '@/src/config/business';
+import { SHOW_DEVELOPMENT_INSPECTION_CONTROLS } from '@/src/config/devFlags';
 import {
   formatCompactCurrencyUsd,
   formatCurrencyValue,
@@ -47,16 +48,16 @@ export const MarketObservatorySpotlight: React.FC<MarketObservatorySpotlightProp
 
   return (
     <section
-      aria-label={`${asset.name} Selected Asset Spotlight`}
+      aria-label={`${asset.name} Asset Details`}
       className="pointer-events-auto rounded-3xl bg-[#0B0A10]/90 p-5 ring-1 ring-white/10 shadow-[0_20px_56px_rgba(0,0,0,0.65)] sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#A855F7]">
-            <span>SELECTED SPOTLIGHT</span>
+            <span>ASSET DETAILS</span>
             <span className="text-white/25" aria-hidden="true">·</span>
             <span className="text-[#9A96AA]">
-              {asset.category === 'layer1' ? 'Layer 1 Network' : 'USD-Pegged Stablecoin'}
+              {asset.category === 'layer1' ? 'Cryptocurrency' : 'USD Stablecoin'}
             </span>
             {entry?.spotPair && (
               <>
@@ -85,24 +86,26 @@ export const MarketObservatorySpotlight: React.FC<MarketObservatorySpotlightProp
             {isStale ? ' · Cached' : ''}
             {entry?.lastUpdated ? ` · ${formatTimestamp(entry.lastUpdated)}` : ''}
           </span>
-          <Tooltip content="Reset 3D orientation">
-            <Button
-              variant="icon"
-              size="sm"
-              cursorLabel="Reset 3D"
-              aria-label={`Reset ${asset.symbol} 3D spotlight orientation`}
-              onClick={onResetOrientation}
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </Tooltip>
+          {SHOW_DEVELOPMENT_INSPECTION_CONTROLS && (
+            <Tooltip content="Reset 3D orientation">
+              <Button
+                variant="icon"
+                size="sm"
+                cursorLabel="Reset 3D"
+                aria-label={`Reset ${asset.symbol} 3D spotlight orientation`}
+                onClick={onResetOrientation}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Tooltip>
+          )}
         </div>
       </div>
 
-      {/* Spot Valuation & Key Telemetry */}
+      {/* Reference Valuation & Key Metrics */}
       <div className="mt-5 grid grid-cols-1 gap-4 border-y border-white/10 py-4 sm:grid-cols-12 sm:items-end">
         <div className="sm:col-span-5">
-          <p className="text-[11px] font-medium text-[#8D899E]">Reference Spot Value</p>
+          <p className="text-[11px] font-medium text-[#8D899E]">Reference Price</p>
           <div className="mt-1 flex flex-wrap items-baseline gap-3">
             <p className="font-mono-tabular text-2xl font-bold text-white sm:text-3xl">
               <FinancialNumber

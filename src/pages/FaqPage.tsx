@@ -9,19 +9,19 @@ const FAQ_ITEMS: AccordionItemData[] = [
     id: 'process',
     question: 'How does ProwlX process cryptocurrency trades?',
     answer:
-      'ProwlX is a manually confirmed desk. Configuring an order generates a structured WhatsApp quote message so the operator can confirm the live NGN exchange rate and exact settlement details directly with you.',
+      'ProwlX confirms every order personally. Setting up a trade prepares a structured WhatsApp message so our team can confirm the live NGN exchange rate and exact transfer steps directly with you.',
   },
   {
     id: 'ticker',
     question: 'Are ticker prices guaranteed ProwlX execution rates?',
     answer:
-      'No. Market prices shown on the site come from a public CoinGecko reference feed for orientation only. Final ProwlX NGN rates are confirmed directly in WhatsApp.',
+      'No. Market prices shown on the site come from public market feeds for reference only. Final ProwlX NGN rates are confirmed directly on WhatsApp.',
   },
   {
     id: 'custody',
     question: 'Does ProwlX hold customer accounts or wallets?',
     answer:
-      'No. This interface has no user login, database, or custodial wallet. Every trade settles directly between your wallet and the desk.',
+      'No. This interface has no user login, database, or custodial wallet. Every trade moves directly with your own wallet.',
   },
   {
     id: 'giftcards',
@@ -33,7 +33,7 @@ const FAQ_ITEMS: AccordionItemData[] = [
     id: 'networks',
     question: 'Why must I pick a specific blockchain network?',
     answer:
-      'Sending assets over an incompatible network can result in permanent loss. ProwlX restricts network options strictly to rails supported for your chosen token.',
+      'Sending assets over an incompatible network can result in permanent loss. ProwlX restricts options strictly to networks supported for your chosen coin.',
   },
   {
     id: 'fx',
@@ -66,7 +66,7 @@ export const FaqPage: React.FC = () => {
           treatment="slab-shift"
           eyebrow="FREQUENTLY ASKED QUESTIONS"
           eyebrowClassName="text-xs font-medium tracking-[0.22em] text-[#A855F7]"
-          title="Operational Clarity"
+          title="Frequently Asked Questions"
           titleClassName="mt-3 font-display text-4xl font-bold text-white sm:text-5xl"
         />
 
@@ -78,14 +78,14 @@ export const FaqPage: React.FC = () => {
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
           <p className="text-sm text-[#8D899E]">
-            Need a live asset rate or card region confirmed?
+            Need a live asset rate or gift card region confirmed?
           </p>
           <Link
             to="/contact"
             data-cursor="cta"
             className="rounded-full bg-[#E8E8F0] px-6 py-2.5 text-xs font-semibold text-[#05040A] transition-colors hover:bg-white"
           >
-            Message Operator
+            Contact ProwlX
           </Link>
         </div>
       </div>

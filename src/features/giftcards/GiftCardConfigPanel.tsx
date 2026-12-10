@@ -10,6 +10,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { BUSINESS_CONFIG } from '@/src/config/business';
+import { SHOW_DEVELOPMENT_INSPECTION_CONTROLS } from '@/src/config/devFlags';
 import { useExperience } from '@/src/context/ExperienceContext';
 import {
   buildGiftCardQuoteMessage,
@@ -117,10 +118,10 @@ export const GiftCardConfigPanel: React.FC = () => {
 
   return (
     <div className="pointer-events-auto rounded-3xl bg-[#0B0A10]/92 p-5 shadow-2xl ring-1 ring-white/5 sm:p-8">
-      {/* Bespoke Gift Card Edition Selector & Accessible 3D Inspection Controls */}
+      {/* Gift Card Selector & Flip Card Control */}
       <div className="flex flex-col gap-3 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1">
-          <Field label="Gift Card Edition" htmlFor="showroom-giftcard">
+          <Field label="Choose Your Gift Card" htmlFor="showroom-giftcard">
             <GiftCardCombobox
               id="showroom-giftcard"
               value={selectedCard.id}
@@ -129,31 +130,35 @@ export const GiftCardConfigPanel: React.FC = () => {
                 setCardFlipped(false);
                 resetCardOrientation();
               }}
-              ariaLabel="Gift card edition"
+              ariaLabel="Choose your gift card"
               mobileBottomSheet={false}
             />
           </Field>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <Tooltip content="Rotate left">
-            <Button
-              variant="icon"
-              onClick={() => nudgeCardRotation(-0.65)}
-              aria-label="Rotate gift card left"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </Tooltip>
-          <Tooltip content="Rotate right">
-            <Button
-              variant="icon"
-              onClick={() => nudgeCardRotation(0.65)}
-              aria-label="Rotate gift card right"
-            >
-              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </Tooltip>
+          {SHOW_DEVELOPMENT_INSPECTION_CONTROLS && (
+            <>
+              <Tooltip content="Rotate left">
+                <Button
+                  variant="icon"
+                  onClick={() => nudgeCardRotation(-0.65)}
+                  aria-label="Rotate gift card left"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+              <Tooltip content="Rotate right">
+                <Button
+                  variant="icon"
+                  onClick={() => nudgeCardRotation(0.65)}
+                  aria-label="Rotate gift card right"
+                >
+                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </Tooltip>
+            </>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -163,15 +168,17 @@ export const GiftCardConfigPanel: React.FC = () => {
           >
             <DirectionalText text={cardFlipped ? 'View Front' : 'Flip Card'} />
           </Button>
-          <Tooltip content="Reset orientation">
-            <Button
-              variant="icon"
-              onClick={() => resetCardOrientation()}
-              aria-label="Reset card orientation"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </Tooltip>
+          {SHOW_DEVELOPMENT_INSPECTION_CONTROLS && (
+            <Tooltip content="Reset orientation">
+              <Button
+                variant="icon"
+                onClick={() => resetCardOrientation()}
+                aria-label="Reset card orientation"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </Tooltip>
+          )}
         </div>
       </div>
 
@@ -208,7 +215,7 @@ export const GiftCardConfigPanel: React.FC = () => {
         {/* Region & Denomination */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
           <div className="sm:col-span-5">
-            <Field label="Storefront Region" htmlFor="showroom-region">
+            <Field label="Region" htmlFor="showroom-region">
               <RegionSelect
                 id="showroom-region"
                 regions={selectedCard.regions}
@@ -220,12 +227,12 @@ export const GiftCardConfigPanel: React.FC = () => {
           </div>
 
           <div className="sm:col-span-7">
-            <Field label={`Denomination (${selectedCard.currencySymbol})`}>
+            <Field label={`Amount (${selectedCard.currencySymbol})`}>
               <SegmentedControl<string>
                 value={String(selectedDenom)}
                 onChange={(val) => setSelectedDenom(Number(val))}
                 options={denominationOptions}
-                ariaLabel="Gift card denomination"
+                ariaLabel="Gift card amount"
                 tone="violet"
                 layoutId="showroom-denom-pill"
                 className="w-full"
@@ -278,7 +285,7 @@ export const GiftCardConfigPanel: React.FC = () => {
           </div>
 
           <div className="sm:col-span-8">
-            <Field label="Request note" optionalTag="Optional" htmlFor="showroom-note">
+            <Field label="Note" optionalTag="Optional" htmlFor="showroom-note">
               <TextInput
                 id="showroom-note"
                 type="text"
@@ -303,10 +310,10 @@ export const GiftCardConfigPanel: React.FC = () => {
         <MagneticButton
           type="submit"
           cursorMode="cta"
-          cursorLabel="Quote"
+          cursorLabel="Request"
           className="group flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#E8E8F0] px-6 py-3 text-sm font-semibold text-[#05040A] transition-colors hover:bg-white"
         >
-          <span>Request Purchase Quote</span>
+          <span>Request Gift Card</span>
           <ArrowRight
             className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
             aria-hidden="true"

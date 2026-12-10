@@ -236,13 +236,13 @@ export const FloatingNav: React.FC = () => {
                       }}
                       className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-white/10 px-6 py-2.5 text-xs font-medium text-[#E8E8F0] transition-colors hover:bg-white/20"
                     >
-                      <span>Open Exchange Terminal</span>
+                      <span>Buy &amp; Sell Crypto</span>
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   )}
 
                   <p className="pt-1 text-center text-xs text-[#777484]">
-                    ProwlX · Direct NGN Settlement
+                    ProwlX · Crypto &amp; Gift Cards
                   </p>
                 </div>
               </motion.div>
@@ -327,7 +327,7 @@ export const FloatingNav: React.FC = () => {
               strength={0.14}
               maxDisplacement={4}
               cursorMode="cta"
-              cursorLabel={stage === 'giftcards' ? 'Showroom' : 'Trade'}
+              cursorLabel={stage === 'giftcards' ? 'Gift Cards' : 'Trade'}
               onMouseEnter={() => preloadRouteForPath(primaryActionPath)}
               onFocus={() => preloadRouteForPath(primaryActionPath)}
               onClick={() => {

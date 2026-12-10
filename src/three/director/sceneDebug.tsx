@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SceneDirectorTelemetry } from '@/src/three/director/types';
+import { SHOW_DEVELOPMENT_INSPECTION_CONTROLS } from '@/src/config/devFlags';
 
 declare global {
   interface Window {
@@ -72,9 +73,10 @@ const DevSceneDiagnosticsInner: React.FC = () => {
 
 /**
  * Strictly development-only diagnostic overlay.
- * Excluded completely in production builds (`import.meta.env.DEV === false`).
+ * Excluded completely in production builds (`import.meta.env.DEV === false`)
+ * and hidden by default in development unless explicitly opted in.
  */
 export const DevSceneDiagnostics: React.FC = () => {
-  if (!import.meta.env.DEV) return null;
+  if (!import.meta.env.DEV || !SHOW_DEVELOPMENT_INSPECTION_CONTROLS) return null;
   return <DevSceneDiagnosticsInner />;
 };

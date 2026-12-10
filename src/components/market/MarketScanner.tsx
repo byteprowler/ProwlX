@@ -33,13 +33,13 @@ interface MarketScannerProps {
 
 const MARKET_CATEGORIES: Array<{ value: MarketCategory; label: string }> = [
   { value: 'all', label: 'All' },
-  { value: 'layer1', label: 'Layer 1' },
+  { value: 'layer1', label: 'Cryptocurrencies' },
   { value: 'stablecoin', label: 'Stablecoins' },
 ];
 
 const SORT_OPTIONS: Array<{ value: MarketSortField; label: string }> = [
-  { value: 'default', label: 'Sort: Collection Order' },
-  { value: 'priceUsd', label: 'Sort: Spot Price' },
+  { value: 'default', label: 'Sort: Default Order' },
+  { value: 'priceUsd', label: 'Sort: Price (USD)' },
   { value: 'change24h', label: 'Sort: 24h Change' },
   { value: 'marketCapUsd', label: 'Sort: Market Cap' },
   { value: 'volume24hUsd', label: 'Sort: 24h Volume' },
@@ -292,8 +292,8 @@ export const MarketScanner: React.FC<MarketScannerProps> = ({
           <thead>
             <tr className="border-b border-white/10 text-xs text-[#8D899E]">
               <th className="px-3.5 py-3 font-medium">Asset</th>
-              <th className="px-3.5 py-3 font-medium">USD Spot</th>
-              <th className="px-3.5 py-3 font-medium">USDT Spot</th>
+              <th className="px-3.5 py-3 font-medium">USD Price</th>
+              <th className="px-3.5 py-3 font-medium">USDT Value</th>
               <th className="px-3.5 py-3 font-medium">24h Change</th>
               <th className="px-3.5 py-3 font-medium">Market Cap</th>
               <th className="px-3.5 py-3 font-medium">24h Volume</th>
@@ -332,7 +332,7 @@ export const MarketScanner: React.FC<MarketScannerProps> = ({
                     tabIndex={0}
                     aria-selected={focused}
                     data-cursor="token-inspect"
-                    data-cursor-label={`Inspect ${asset.symbol}`}
+                    data-cursor-label={`Select ${asset.symbol}`}
                     onClick={() => onSelectAsset(asset.symbol)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
