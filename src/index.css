@@ -175,30 +175,9 @@
   display: none;
 }
 
-/* Marquee animation for market ticker */
-@keyframes prowl-ticker {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-.animate-prowl-ticker {
-  animation: prowl-ticker 42s linear infinite;
-}
-
-.animate-prowl-ticker:hover {
-  animation-play-state: paused;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-  .animate-prowl-ticker {
-    animation: none;
   }
 }
 

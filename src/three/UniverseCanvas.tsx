@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useExperience } from '@/src/context/ExperienceContext';
@@ -12,15 +12,29 @@ import { disposeAllProceduralTextures } from '@/src/three/proceduralTextures';
 import {
   getQualityTierConfig,
   RenderingQualityTier,
-  resolveRenderingQualityTier,
 } from '@/src/three/qualityTiers';
-import { getSceneViewportProfile, SceneViewportMode } from '@/src/three/responsiveScene';
+import {
+  AdaptivePerformanceController,
+  AdaptivePerformanceProfile,
+  BatteryStatusSnapshot,
+  getAdaptiveProfileSettings,
+  mapProfileToQualityTier,
+  resolveInitialPerformanceProfile,
+} from '@/src/three/performanceManager';
+import {
+  getSceneViewportProfile,
+  SceneViewportMode,
+  SceneViewportProfile,
+} from '@/src/three/responsiveScene';
 import {
   blendCameraPoses,
   resolveCameraPose,
   resolveSceneLighting,
 } from '@/src/three/director/sceneDefinitions';
-import { evaluateScrollChoreography } from '@/src/three/director/scrollChoreography';
+import {
+  evaluateScrollChoreography,
+  invalidateScrollChoreographyCache,
+} from '@/src/three/director/scrollChoreography';
 import { publishDevSceneTelemetry } from '@/src/three/director/sceneDebug';
 import {
   AssetKind,
@@ -37,15 +51,26 @@ const _lookMat = new THREE.Matrix4();
 const _targetQuat = new THREE.Quaternion();
 const _targetHighlightColor = new THREE.Color();
 
+interface ViewportResizeSyncProps {
+  isSoftwareRenderer: boolean;
+  perfControllerRef: React.MutableRefObject<AdaptivePerformanceController>;
+  viewportProfileRef: React.MutableRefObject<SceneViewportProfile>;
+  renderActive: boolean;
+}
+
 /**
- * Ensures WebGL renderer size, CSS canvas box, pixel ratio, and perspective camera
- * FOV/aspect remain locked to the viewport container across window resize,
- * visualViewport changes, and orientation updates with zero boundary strips.
+ * Ensures WebGL renderer size, CSS canvas box, adaptive pixel ratio, and perspective camera
+ * FOV/aspect remain locked to the viewport container across window resize, visualViewport
+ * changes, adaptive resolution updates, and visibility restoration with zero boundary strips.
  */
-const ViewportResizeSync: React.FC<{ isSoftwareRenderer: boolean }> = ({
+const ViewportResizeSync: React.FC<ViewportResizeSyncProps> = ({
   isSoftwareRenderer,
+  perfControllerRef,
+  viewportProfileRef,
+  renderActive,
 }) => {
-  const { gl, camera } = useThree();
+  const { gl, camera, invalidate } = useThree();
+  const lastSizeRef = useRef({ w: 0, h: 0, dpr: 0 });
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -69,6 +94,13 @@ const ViewportResizeSync: React.FC<{ isSoftwareRenderer: boolean }> = ({
         Math.round(rect?.height || parent?.clientHeight || window.innerHeight)
       );
       const profile = getSceneViewportProfile(width, height, isSoftwareRenderer);
+      viewportProfileRef.current = profile;
+      perfControllerRef.current.updateEnvironment({
+        viewportMode: profile.mode,
+        isSoftwareGl: isSoftwareRenderer,
+      });
+
+      const targetDpr = perfControllerRef.current.getActiveDpr();
 
       const persp = camera as THREE.PerspectiveCamera;
       if (persp.isPerspectiveCamera) {
@@ -76,10 +108,17 @@ const ViewportResizeSync: React.FC<{ isSoftwareRenderer: boolean }> = ({
         persp.aspect = width / height;
         persp.updateProjectionMatrix();
       }
-      gl.setPixelRatio(
-        isSoftwareRenderer ? 1 : Math.min(window.devicePixelRatio || 1, profile.maxDpr)
-      );
-      gl.setSize(width, height, false);
+
+      if (
+        lastSizeRef.current.w !== width ||
+        lastSizeRef.current.h !== height ||
+        Math.abs(lastSizeRef.current.dpr - targetDpr) > 0.015
+      ) {
+        lastSizeRef.current = { w: width, h: height, dpr: targetDpr };
+        gl.setPixelRatio(targetDpr);
+        gl.setSize(width, height, false);
+      }
+      invalidateScrollChoreographyCache();
     };
 
     syncViewport();
@@ -102,25 +141,41 @@ const ViewportResizeSync: React.FC<{ isSoftwareRenderer: boolean }> = ({
       window.removeEventListener('orientationchange', syncViewport);
       vv?.removeEventListener('resize', syncViewport);
     };
-  }, [gl, camera, isSoftwareRenderer]);
+  }, [gl, camera, isSoftwareRenderer, perfControllerRef, viewportProfileRef]);
+
+  useEffect(() => {
+    if (renderActive) {
+      invalidate();
+    }
+  }, [renderActive, invalidate]);
 
   return null;
 };
 
-const SceneDirectorController: React.FC<{
+interface SceneDirectorControllerProps {
   activeTokenPosRef: React.MutableRefObject<THREE.Vector3>;
   lastSelectionAtRef: React.MutableRefObject<number>;
-  isSoftwareRenderer: boolean;
   reducedMotion: boolean;
   qualityTier: RenderingQualityTier;
   postProcessingActive: boolean;
-}> = ({
+  perfControllerRef: React.MutableRefObject<AdaptivePerformanceController>;
+  viewportProfileRef: React.MutableRefObject<SceneViewportProfile>;
+  elapsedRef: React.MutableRefObject<number>;
+  renderActive: boolean;
+  onAdaptiveProfileChange: (nextProfile: AdaptivePerformanceProfile) => void;
+}
+
+const SceneDirectorController: React.FC<SceneDirectorControllerProps> = ({
   activeTokenPosRef,
   lastSelectionAtRef,
-  isSoftwareRenderer,
   reducedMotion,
   qualityTier,
   postProcessingActive,
+  perfControllerRef,
+  viewportProfileRef,
+  elapsedRef,
+  renderActive,
+  onAdaptiveProfileChange,
 }) => {
   const {
     setStage,
@@ -138,11 +193,14 @@ const SceneDirectorController: React.FC<{
     draggedAssetRef,
   } = useExperience();
 
-  const { camera, size, gl } = useThree();
+  const { camera, gl } = useThree();
   const lookCurrent = useRef({ x: 0, y: 0 });
   const localLightRef = useRef<THREE.PointLight>(null);
   const cameraInitializedRef = useRef(false);
-  const emaFrameMsRef = useRef(16.67);
+  const appliedDprRef = useRef<number>(perfControllerRef.current.getActiveDpr());
+  const lastReportedProfileRef = useRef<AdaptivePerformanceProfile>(
+    perfControllerRef.current.getProfile()
+  );
 
   const prevScrollYRef = useRef<number>(
     typeof window !== 'undefined' ? window.scrollY : 0
@@ -150,14 +208,50 @@ const SceneDirectorController: React.FC<{
   const prevDirectionRef = useRef<ScrollDirection>('idle');
   const lastEmittedSceneRef = useRef<SceneId>('hero');
   const previousSceneRef = useRef<SceneId>('hero');
+  const prevTickTimeMsRef = useRef<number>(0);
+
+  // Reusable camera evaluation context to prevent per-frame object allocations
+  const camEvalCtxRef = useRef({
+    pointer: pointerRef.current,
+    heroActionFocus: heroActionFocusRef.current,
+    profile: viewportProfileRef.current,
+  });
 
   useFrame((_, rawDelta) => {
-    const frameMs = Math.min(250, Math.max(1, rawDelta * 1000));
-    emaFrameMsRef.current = emaFrameMsRef.current * 0.9 + frameMs * 0.1;
-    const delta = Math.min(rawDelta, 0.05);
-    const profile = getSceneViewportProfile(size.width, size.height, isSoftwareRenderer);
+    if (!renderActive) return;
 
-    // Deterministic bidirectional scroll choreography
+    const nowMs = performance.now();
+    const measuredFrameMs =
+      prevTickTimeMsRef.current > 0 ? nowMs - prevTickTimeMsRef.current : rawDelta * 1000;
+    prevTickTimeMsRef.current = nowMs;
+
+    const delta = Math.min(rawDelta, 0.05);
+    // Accumulated elapsed clock freezes cleanly while hidden/offscreen — zero jump on resume
+    elapsedRef.current += delta;
+
+    const profile = viewportProfileRef.current;
+
+    // Sample runtime frame performance & adapt resolution/profile smoothly with hysteresis
+    const adapted = perfControllerRef.current.recordFrame(measuredFrameMs, nowMs);
+    if (adapted) {
+      const nextDpr = perfControllerRef.current.getActiveDpr();
+      if (Math.abs(nextDpr - appliedDprRef.current) > 0.02) {
+        appliedDprRef.current = nextDpr;
+        gl.setPixelRatio(nextDpr);
+        const canvas = gl.domElement;
+        const parent = canvas.parentElement;
+        const w = Math.max(1, Math.round(parent?.clientWidth || window.innerWidth));
+        const h = Math.max(1, Math.round(parent?.clientHeight || window.innerHeight));
+        gl.setSize(w, h, false);
+      }
+      const nextProfile = perfControllerRef.current.getProfile();
+      if (nextProfile !== lastReportedProfileRef.current) {
+        lastReportedProfileRef.current = nextProfile;
+        onAdaptiveProfileChange(nextProfile);
+      }
+    }
+
+    // Deterministic bidirectional scroll choreography (cached when scroll/layout unchanged)
     const scrollChoreo = evaluateScrollChoreography({
       pathname: pathnameRef.current,
       sectionElements: sectionElementsRef.current,
@@ -172,7 +266,7 @@ const SceneDirectorController: React.FC<{
 
     // Arbitrate cleanly between active cross-route TransitionDirector handoff and scroll choreography
     const evaluated = transitionDirectorRef.current.evaluate({
-      nowMs: performance.now(),
+      nowMs,
       scrollChoreo,
       isCompact: profile.isCompact,
       reducedMotion,
@@ -192,11 +286,10 @@ const SceneDirectorController: React.FC<{
       nextChoreo.fromScene !== nextChoreo.toScene &&
       nextChoreo.transitionProgress > 0.0005;
 
-    const camEvalCtx = {
-      pointer: pointerRef.current,
-      heroActionFocus: heroActionFocusRef.current,
-      profile,
-    };
+    const camEvalCtx = camEvalCtxRef.current;
+    camEvalCtx.pointer = pointerRef.current;
+    camEvalCtx.heroActionFocus = heroActionFocusRef.current;
+    camEvalCtx.profile = profile;
 
     const camA = resolveCameraPose(nextChoreo.fromScene, camEvalCtx);
     const camTarget = isBlending
@@ -220,7 +313,8 @@ const SceneDirectorController: React.FC<{
     if (!cameraInitializedRef.current) {
       cameraInitializedRef.current = true;
       camera.position.set(camTarget.x, camTarget.y, camTarget.z);
-      lookCurrent.current = { x: camTarget.lx, y: camTarget.ly };
+      lookCurrent.current.x = camTarget.lx;
+      lookCurrent.current.y = camTarget.ly;
       _lookTarget.set(camTarget.lx, camTarget.ly, 0);
       camera.lookAt(_lookTarget);
       if (persp.isPerspectiveCamera) {
@@ -349,12 +443,14 @@ const SceneDirectorController: React.FC<{
         isBlending ? t : 0
       );
 
-      localLightRef.current.intensity = THREE.MathUtils.damp(
-        localLightRef.current.intensity,
-        targetIntensity,
-        5.5,
-        delta
-      );
+      if (Math.abs(localLightRef.current.intensity - targetIntensity) > 0.001) {
+        localLightRef.current.intensity = THREE.MathUtils.damp(
+          localLightRef.current.intensity,
+          targetIntensity,
+          5.5,
+          delta
+        );
+      }
 
       const tokenHex =
         CRYPTO_VISUAL_ASSETS[selectedAsset]?.material.localLightColor ?? '#A855F7';
@@ -386,43 +482,57 @@ const SceneDirectorController: React.FC<{
       priority = 'selection';
     }
 
-    publishDevSceneTelemetry({
-      route: nextChoreo.route,
-      sourceRoute: evaluated.sourceRoute,
-      destinationRoute: evaluated.destinationRoute,
-      activeScene: nextChoreo.primaryScene,
-      previousScene: previousSceneRef.current,
-      fromScene: nextChoreo.fromScene,
-      toScene: nextChoreo.toScene,
-      scrollDirection: nextChoreo.scrollDirection,
-      normalizedScroll: nextChoreo.normalizedScroll,
-      transitionProgress: nextChoreo.transitionProgress,
-      transitionIntent: evaluated.intent,
-      transitionOwner: evaluated.owner,
-      transitionId: evaluated.transitionId,
-      interrupted: evaluated.interrupted,
-      routeReady: evaluated.routeReady,
-      cameraFov: persp.isPerspectiveCamera ? Number(persp.fov.toFixed(2)) : profile.fov,
-      selectedAsset,
-      selectedCardId,
-      hoveredAsset: hoveredAssetRef.current,
-      draggedAsset: draggedAssetRef.current,
-      interactionPriority: priority,
-      activeTransitionCount: nextChoreo.activeTransitionCount,
-      viewportMode: profile.mode,
-      renderingMetrics: {
-        qualityTier,
-        drawCalls: gl.info.render.calls,
-        triangles: gl.info.render.triangles,
-        geometries: gl.info.memory.geometries,
-        textures: gl.info.memory.textures,
-        programs: gl.info.programs?.length ?? 0,
-        avgFrameMs: Number(emaFrameMsRef.current.toFixed(2)),
-        estimatedFps: Math.round(1000 / Math.max(1, emaFrameMsRef.current)),
-        postProcessing: postProcessingActive,
-      },
-    });
+    if (import.meta.env.DEV) {
+      const perfSnap = perfControllerRef.current.getSnapshot();
+      publishDevSceneTelemetry({
+        route: nextChoreo.route,
+        sourceRoute: evaluated.sourceRoute,
+        destinationRoute: evaluated.destinationRoute,
+        activeScene: nextChoreo.primaryScene,
+        previousScene: previousSceneRef.current,
+        fromScene: nextChoreo.fromScene,
+        toScene: nextChoreo.toScene,
+        scrollDirection: nextChoreo.scrollDirection,
+        normalizedScroll: nextChoreo.normalizedScroll,
+        transitionProgress: nextChoreo.transitionProgress,
+        transitionIntent: evaluated.intent,
+        transitionOwner: evaluated.owner,
+        transitionId: evaluated.transitionId,
+        interrupted: evaluated.interrupted,
+        routeReady: evaluated.routeReady,
+        cameraFov: persp.isPerspectiveCamera ? Number(persp.fov.toFixed(2)) : profile.fov,
+        selectedAsset,
+        selectedCardId,
+        hoveredAsset: hoveredAssetRef.current,
+        draggedAsset: draggedAssetRef.current,
+        interactionPriority: priority,
+        activeTransitionCount: nextChoreo.activeTransitionCount,
+        viewportMode: profile.mode,
+        renderingMetrics: {
+          qualityTier,
+          performanceProfile: perfSnap.profile,
+          activeDpr: perfSnap.activeDpr,
+          adaptationsCount: perfSnap.adaptationsCount,
+          visibilityPaused: !renderActive,
+          drawCalls: gl.info.render.calls,
+          triangles: gl.info.render.triangles,
+          geometries: gl.info.memory.geometries,
+          textures: gl.info.memory.textures,
+          programs: gl.info.programs?.length ?? 0,
+          avgFrameMs: perfSnap.emaFrameMs,
+          estimatedFps: Math.round(1000 / Math.max(1, perfSnap.emaFrameMs)),
+          postProcessing: postProcessingActive,
+        },
+      });
+    }
   });
+
+  // Reset frame timer when visibility pauses so resume never injects an idle spike
+  useEffect(() => {
+    if (!renderActive) {
+      prevTickTimeMsRef.current = 0;
+    }
+  }, [renderActive]);
 
   return (
     <pointLight
@@ -464,22 +574,140 @@ export const UniverseCanvas: React.FC = () => {
 
   const { supported, isSoftwareRenderer, checked } = useWebGLSupport();
   const reducedMotion = useReducedMotion();
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const [contextLost, setContextLost] = useState(false);
   const [pageVisible, setPageVisible] = useState(
     () => (typeof document === 'undefined' ? true : document.visibilityState !== 'hidden')
   );
+  const [isCanvasIntersecting, setIsCanvasIntersecting] = useState(true);
   const [viewportMode, setViewportMode] = useState<SceneViewportMode>(() =>
     typeof window === 'undefined'
       ? 'desktop'
       : getSceneViewportProfile(window.innerWidth, window.innerHeight, false).mode
   );
+
+  const initialViewportProfile = useMemo(
+    () =>
+      typeof window === 'undefined'
+        ? getSceneViewportProfile(1440, 900, isSoftwareRenderer)
+        : getSceneViewportProfile(window.innerWidth, window.innerHeight, isSoftwareRenderer),
+    [isSoftwareRenderer]
+  );
+
+  const viewportProfileRef = useRef<SceneViewportProfile>(initialViewportProfile);
+  const elapsedRef = useRef(0);
   const activeTokenPosRef = useRef(new THREE.Vector3(2.45, 0.58, 0.9));
   const lastSelectionAtRef = useRef<number>(0);
 
-  const qualityTier = resolveRenderingQualityTier(isSoftwareRenderer, viewportMode);
-  const tierConfig = getQualityTierConfig(qualityTier);
+  const [adaptiveProfile, setAdaptiveProfile] = useState<AdaptivePerformanceProfile>(() =>
+    resolveInitialPerformanceProfile({
+      isSoftwareGl: isSoftwareRenderer,
+      viewportMode,
+      reducedMotion,
+    })
+  );
+
+  // Lock initial procedural texture tier cleanly once capability check finishes so runtime
+  // DPR/profile adaptations never rebuild 40+ CanvasTextures mid-session.
+  const textureTierRef = useRef<RenderingQualityTier | null>(null);
+  if (checked && textureTierRef.current === null) {
+    textureTierRef.current = mapProfileToQualityTier(
+      resolveInitialPerformanceProfile({
+        isSoftwareGl: isSoftwareRenderer,
+        viewportMode,
+        reducedMotion,
+      })
+    );
+  }
+  const stableTextureTier: RenderingQualityTier =
+    textureTierRef.current ?? mapProfileToQualityTier(adaptiveProfile);
+
+  const perfControllerRef = useRef<AdaptivePerformanceController>(
+    new AdaptivePerformanceController({
+      initialProfile: adaptiveProfile,
+      viewportMode: initialViewportProfile.mode,
+      isSoftwareGl: isSoftwareRenderer,
+    })
+  );
+
+  useEffect(() => {
+    const initial = resolveInitialPerformanceProfile({
+      isSoftwareGl: isSoftwareRenderer,
+      viewportMode,
+      reducedMotion,
+    });
+    perfControllerRef.current = new AdaptivePerformanceController({
+      initialProfile: initial,
+      viewportMode,
+      isSoftwareGl: isSoftwareRenderer,
+    });
+    setAdaptiveProfile(initial);
+  }, [isSoftwareRenderer, viewportMode, reducedMotion]);
+
+  // Passive Battery Status monitoring when supported by the browser
+  useEffect(() => {
+    const nav = typeof navigator !== 'undefined' ? (navigator as {
+      getBattery?: () => Promise<{
+        charging: boolean;
+        level: number;
+        addEventListener?: (t: string, cb: () => void) => void;
+        removeEventListener?: (t: string, cb: () => void) => void;
+      }>;
+    }) : null;
+    if (!nav?.getBattery) return;
+
+    let mounted = true;
+    let batteryManager: Awaited<ReturnType<NonNullable<typeof nav.getBattery>>> | null = null;
+
+    const syncBattery = () => {
+      if (!mounted || !batteryManager) return;
+      const snapshot: BatteryStatusSnapshot = {
+        supported: true,
+        charging: batteryManager.charging,
+        level: batteryManager.level,
+      };
+      const changed = perfControllerRef.current.updateEnvironment({
+        viewportMode: viewportProfileRef.current.mode,
+        isSoftwareGl: isSoftwareRenderer,
+        battery: snapshot,
+      });
+      if (changed) {
+        setAdaptiveProfile(perfControllerRef.current.getProfile());
+      }
+    };
+
+    nav
+      .getBattery()
+      .then((bm) => {
+        if (!mounted) return;
+        batteryManager = bm;
+        syncBattery();
+        bm.addEventListener?.('chargingchange', syncBattery);
+        bm.addEventListener?.('levelchange', syncBattery);
+      })
+      .catch(() => {
+        // Battery API unavailable or blocked by browser privacy policy
+      });
+
+    return () => {
+      mounted = false;
+      batteryManager?.removeEventListener?.('chargingchange', syncBattery);
+      batteryManager?.removeEventListener?.('levelchange', syncBattery);
+    };
+  }, [isSoftwareRenderer]);
+
+  const adaptiveSettings = useMemo(
+    () => getAdaptiveProfileSettings(adaptiveProfile, viewportMode, isSoftwareRenderer),
+    [adaptiveProfile, viewportMode, isSoftwareRenderer]
+  );
+
+  const tierConfig = getQualityTierConfig(stableTextureTier);
   const postProcessingActive =
-    tierConfig.enablePostProcessing && !isSoftwareRenderer && !reducedMotion;
+    tierConfig.enablePostProcessing &&
+    adaptiveProfile === 'high' &&
+    !isSoftwareRenderer &&
+    !reducedMotion;
 
   const dragRef = useRef<{
     active: boolean;
@@ -505,8 +733,9 @@ export const UniverseCanvas: React.FC = () => {
         window.innerWidth,
         window.innerHeight,
         isSoftwareRenderer
-      ).mode;
-      setViewportMode((prev) => (prev === next ? prev : next));
+      );
+      viewportProfileRef.current = next;
+      setViewportMode((prev) => (prev === next.mode ? prev : next.mode));
     };
     syncMode();
     window.addEventListener('resize', syncMode, { passive: true });
@@ -526,13 +755,40 @@ export const UniverseCanvas: React.FC = () => {
     }
   }, [mobileMenuOpen, endAssetDrag]);
 
+  // Tab visibility monitoring
   useEffect(() => {
     const onVisibility = () => {
       setPageVisible(document.visibilityState !== 'hidden');
     };
+    const onPageHide = () => setPageVisible(false);
+    const onPageShow = () => setPageVisible(document.visibilityState !== 'hidden');
+
     document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+    };
   }, []);
+
+  // Viewport IntersectionObserver so off-viewport containers suspend WebGL cleanly
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setIsCanvasIntersecting(entry.isIntersecting && entry.intersectionRatio > 0);
+      },
+      { threshold: 0.01 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [checked, supported, contextLost, reducedMotion]);
 
   const startDirectDrag = useCallback(
     (kind: AssetKind, id: string, clientX: number, clientY: number) => {
@@ -557,7 +813,8 @@ export const UniverseCanvas: React.FC = () => {
       if (e.pointerType !== 'touch') {
         const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
         const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-        pointerRef.current = { x: nx, y: ny };
+        pointerRef.current.x = nx;
+        pointerRef.current.y = ny;
       }
 
       if (dragRef.current.active && e.pointerType !== 'touch') {
@@ -597,6 +854,19 @@ export const UniverseCanvas: React.FC = () => {
     };
   }, [pointerRef, applyAssetDragDelta, endAssetDrag]);
 
+  // Publish paused telemetry flag immediately when visibility suspends the loop
+  useEffect(() => {
+    const active = pageVisible && isCanvasIntersecting && !mobileMenuOpen;
+    if (
+      import.meta.env.DEV &&
+      !active &&
+      typeof window !== 'undefined' &&
+      window.__PROWLX_SCENE_DIRECTOR__?.renderingMetrics
+    ) {
+      window.__PROWLX_SCENE_DIRECTOR__.renderingMetrics.visibilityPaused = true;
+    }
+  }, [pageVisible, isCanvasIntersecting, mobileMenuOpen]);
+
   // Wait until WebGL capability probe completes before creating the R3F context
   const shouldFallback = !checked || !supported || contextLost || reducedMotion;
 
@@ -604,8 +874,11 @@ export const UniverseCanvas: React.FC = () => {
     return <UniverseFallback />;
   }
 
+  const renderActive = pageVisible && isCanvasIntersecting && !mobileMenuOpen;
+
   return (
     <div
+      ref={containerRef}
       className={`fixed inset-0 z-0 bg-[#05040A] ${
         mobileMenuOpen ? 'pointer-events-none' : 'pointer-events-auto'
       }`}
@@ -633,14 +906,15 @@ export const UniverseCanvas: React.FC = () => {
       }}
     >
       <Canvas
-        frameloop={pageVisible ? 'always' : 'demand'}
-        dpr={isSoftwareRenderer ? 1 : [1, 1.75]}
+        frameloop={renderActive ? 'always' : 'never'}
+        dpr={adaptiveSettings.targetDpr}
         resize={{ scroll: true, debounce: 0 }}
         style={{ width: '100%', height: '100%', display: 'block' }}
         camera={{ position: [0, 0.12, 7.4], fov: 42, near: 0.1, far: 80 }}
         gl={{
-          antialias: !isSoftwareRenderer,
-          powerPreference: 'high-performance',
+          antialias: !isSoftwareRenderer && adaptiveProfile !== 'battery-saver',
+          powerPreference:
+            adaptiveProfile === 'battery-saver' ? 'default' : 'high-performance',
           alpha: false,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 0.96,
@@ -668,15 +942,24 @@ export const UniverseCanvas: React.FC = () => {
           );
         }}
       >
-        <ViewportResizeSync isSoftwareRenderer={isSoftwareRenderer} />
-        <StudioEnvironment qualityTier={qualityTier} />
+        <ViewportResizeSync
+          isSoftwareRenderer={isSoftwareRenderer}
+          perfControllerRef={perfControllerRef}
+          viewportProfileRef={viewportProfileRef}
+          renderActive={renderActive}
+        />
+        <StudioEnvironment qualityTier={stableTextureTier} />
         <SceneDirectorController
           activeTokenPosRef={activeTokenPosRef}
           lastSelectionAtRef={lastSelectionAtRef}
-          isSoftwareRenderer={isSoftwareRenderer}
           reducedMotion={reducedMotion}
-          qualityTier={qualityTier}
+          qualityTier={stableTextureTier}
           postProcessingActive={postProcessingActive}
+          perfControllerRef={perfControllerRef}
+          viewportProfileRef={viewportProfileRef}
+          elapsedRef={elapsedRef}
+          renderActive={renderActive}
+          onAdaptiveProfileChange={setAdaptiveProfile}
         />
 
         {/* Controlled nocturnal 3-point studio lighting preserving dark contrast */}
@@ -690,7 +973,11 @@ export const UniverseCanvas: React.FC = () => {
           selectedAsset={selectedAsset}
           heroActionFocusRef={heroActionFocusRef}
           pointerRef={pointerRef}
-          isSoftwareGl={isSoftwareRenderer}
+          viewportProfileRef={viewportProfileRef}
+          elapsedRef={elapsedRef}
+          backdropQuality={adaptiveSettings.backdropQuality}
+          particleMultiplier={adaptiveSettings.particleMultiplier}
+          pausedForDrawer={mobileMenuOpen}
         />
 
         <CryptoTokens3D
@@ -716,8 +1003,11 @@ export const UniverseCanvas: React.FC = () => {
             startDirectDrag('token', id, clientX, clientY)
           }
           onHoverAsset={(id, hovered) => setAssetHovered('token', id, hovered)}
-          isSoftwareGl={isSoftwareRenderer}
-          qualityTier={qualityTier}
+          viewportProfileRef={viewportProfileRef}
+          elapsedRef={elapsedRef}
+          secondaryUpdateStride={adaptiveSettings.secondaryUpdateStride}
+          pausedForDrawer={mobileMenuOpen}
+          qualityTier={stableTextureTier}
           marketMetricsRef={marketMetricsRef}
         />
 
@@ -743,8 +1033,11 @@ export const UniverseCanvas: React.FC = () => {
             startDirectDrag('card', id, clientX, clientY)
           }
           onHoverAsset={(id, hovered) => setAssetHovered('card', id, hovered)}
-          isSoftwareGl={isSoftwareRenderer}
-          qualityTier={qualityTier}
+          viewportProfileRef={viewportProfileRef}
+          elapsedRef={elapsedRef}
+          secondaryUpdateStride={adaptiveSettings.secondaryUpdateStride}
+          pausedForDrawer={mobileMenuOpen}
+          qualityTier={stableTextureTier}
         />
 
         {postProcessingActive && <PostProcessingRig enabled={postProcessingActive} />}

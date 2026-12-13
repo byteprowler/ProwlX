@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { HeroActionFocus } from '@/src/context/ExperienceContext';
-import { getSceneViewportProfile } from '@/src/three/responsiveScene';
+import { SceneViewportProfile } from '@/src/three/responsiveScene';
 import { resolveSceneLighting } from '@/src/three/director/sceneDefinitions';
 import { ScrollChoreographyState } from '@/src/three/director/types';
 import { CryptoSymbol } from '@/src/types';
@@ -91,12 +91,119 @@ const _colorA = new THREE.Color();
 const _colorB = new THREE.Color();
 const _targetColor = new THREE.Color();
 
+const BACKDROP_VERTEX_SHADER = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy * 2.0, 0.9999, 1.0);
+  }
+`;
+
+const BACKDROP_FRAGMENT_FULL = `
+  uniform float uTime;
+  uniform float uScroll;
+  uniform float uAspect;
+  uniform vec2 uPointer;
+  uniform vec2 uCamOffset;
+  uniform vec3 uTint;
+  uniform float uDim;
+  varying vec2 vUv;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  void main() {
+    vec2 uv = vUv;
+    vec2 uvAspect = vec2((uv.x - 0.5) * clamp(uAspect, 0.85, 2.2), uv.y - 0.5);
+    vec2 center = vec2(uPointer.x * 0.08 + uCamOffset.x, 0.02 - uPointer.y * 0.05 + uCamOffset.y);
+
+    float n1 = noise(uv * 3.0 + uCamOffset + vec2(uTime * 0.035, uScroll * 1.2));
+    float n2 = noise(uv * 6.2 - uCamOffset + vec2(-uTime * 0.025, uScroll * 0.7));
+    float wave = n1 * 0.65 + n2 * 0.35;
+
+    float radial = 1.0 - smoothstep(0.05, 0.92, length(uvAspect - center));
+    float horizonGlow = exp(-abs(uv.y - (0.46 - uScroll * 0.1)) * 5.2);
+
+    vec3 baseAbyss = vec3(0.016, 0.013, 0.032);
+    vec3 deepViolet = vec3(0.085, 0.028, 0.19);
+    vec3 coolTealBlue = vec3(0.014, 0.078, 0.13);
+    vec3 subtleGold = vec3(0.83, 0.68, 0.22);
+
+    vec3 col = baseAbyss;
+    col += deepViolet * wave * 0.54 * uDim;
+    col += coolTealBlue * (1.0 - wave) * 0.36 * uDim;
+    col += uTint * (radial * 0.16 + horizonGlow * 0.085 * wave) * uDim;
+    col += subtleGold * pow(horizonGlow * n2, 3.0) * 0.04 * uDim;
+
+    float grain = (hash(uv * 800.0 + fract(uTime)) - 0.5) * 0.012;
+    col += grain;
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+// Balanced & Battery-Saver analytic harmonic shader: preserves exact nocturnal colour palette
+// and radial/horizon depth while eliminating expensive per-pixel sin() hash calls.
+const BACKDROP_FRAGMENT_LITE = `
+  uniform float uTime;
+  uniform float uScroll;
+  uniform float uAspect;
+  uniform vec2 uPointer;
+  uniform vec2 uCamOffset;
+  uniform vec3 uTint;
+  uniform float uDim;
+  varying vec2 vUv;
+
+  void main() {
+    vec2 uv = vUv;
+    vec2 uvAspect = vec2((uv.x - 0.5) * clamp(uAspect, 0.85, 2.2), uv.y - 0.5);
+    vec2 center = vec2(uPointer.x * 0.08 + uCamOffset.x, 0.02 - uPointer.y * 0.05 + uCamOffset.y);
+
+    vec2 p1 = uv * 3.1 + uCamOffset + vec2(uTime * 0.035, uScroll * 1.1);
+    float w1 = 0.5 + 0.25 * (cos(p1.x * 1.7 + sin(p1.y * 1.3)) + sin(p1.y * 1.9 - p1.x * 0.8));
+    float w2 = 0.5 + 0.5 * cos((uv.x * 4.2 - uv.y * 3.4) - uTime * 0.025 + uScroll * 0.7);
+    float wave = w1 * 0.68 + w2 * 0.32;
+
+    float d = length(uvAspect - center);
+    float radial = 1.0 - smoothstep(0.05, 0.92, d);
+    float horizon = clamp(1.0 - abs(uv.y - (0.46 - uScroll * 0.1)) * 2.6, 0.0, 1.0);
+    float horizonGlow = horizon * horizon;
+
+    vec3 baseAbyss = vec3(0.016, 0.013, 0.032);
+    vec3 deepViolet = vec3(0.085, 0.028, 0.19);
+    vec3 coolTealBlue = vec3(0.014, 0.078, 0.13);
+
+    vec3 col = baseAbyss;
+    col += deepViolet * wave * 0.54 * uDim;
+    col += coolTealBlue * (1.0 - wave) * 0.36 * uDim;
+    col += uTint * (radial * 0.16 + horizonGlow * 0.085 * wave) * uDim;
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
 interface AtmosphereBackdropProps {
   choreographyRef: React.MutableRefObject<ScrollChoreographyState>;
   selectedAsset: CryptoSymbol;
   heroActionFocusRef: React.MutableRefObject<HeroActionFocus>;
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-  isSoftwareGl: boolean;
+  viewportProfileRef: React.MutableRefObject<SceneViewportProfile>;
+  elapsedRef: React.MutableRefObject<number>;
+  backdropQuality: 'full' | 'balanced' | 'lite';
+  particleMultiplier: number;
+  pausedForDrawer?: boolean;
 }
 
 export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
@@ -104,13 +211,22 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
   selectedAsset,
   heroActionFocusRef,
   pointerRef,
-  isSoftwareGl,
+  viewportProfileRef,
+  elapsedRef,
+  backdropQuality,
+  particleMultiplier,
+  pausedForDrawer = false,
 }) => {
   const { camera, size } = useThree();
   const shaderMatRef = useRef<THREE.ShaderMaterial>(null);
   const particlesRef = useRef<THREE.Points>(null);
+  const frameSkipRef = useRef(0);
 
-  const profile = getSceneViewportProfile(size.width, size.height, isSoftwareGl);
+  const profile = viewportProfileRef.current;
+  const effectiveParticles = Math.max(
+    24,
+    Math.round(profile.particleCount * particleMultiplier)
+  );
 
   const uniforms = useMemo(
     () => ({
@@ -126,7 +242,7 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
   );
 
   const particleGeometry = useMemo(() => {
-    const count = profile.particleCount;
+    const count = effectiveParticles;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       const spreadX = (((i * 73) % 100) / 100 - 0.5) * 34;
@@ -139,7 +255,7 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     return geo;
-  }, [profile.particleCount]);
+  }, [effectiveParticles]);
 
   const particleMaterial = useMemo(
     () =>
@@ -160,12 +276,14 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
     };
   }, [particleGeometry, particleMaterial]);
 
-  useFrame((state, rawDelta) => {
+  useFrame((_, rawDelta) => {
+    if (pausedForDrawer) return;
     const delta = Math.min(rawDelta, 0.05);
-    const elapsed = state.clock.getElapsedTime();
+    const elapsed = elapsedRef.current;
     const choreo = choreographyRef.current;
 
     if (shaderMatRef.current) {
+      const u = shaderMatRef.current.uniforms;
       const focus = heroActionFocusRef.current;
       const lightA = resolveSceneLighting(choreo.fromScene, selectedAsset, focus);
       const isBlending =
@@ -182,55 +300,70 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
         targetDim = THREE.MathUtils.lerp(lightA.dim, lightB.dim, choreo.transitionProgress);
       }
 
-      shaderMatRef.current.uniforms.uTint.value.lerp(
-        _targetColor,
-        1 - Math.exp(-4.5 * delta)
-      );
-      shaderMatRef.current.uniforms.uTime.value = elapsed;
-      shaderMatRef.current.uniforms.uAspect.value = size.width / Math.max(1, size.height);
-      shaderMatRef.current.uniforms.uCamOffset.value.set(
-        camera.position.x * 0.03,
-        camera.position.y * 0.03
-      );
-      shaderMatRef.current.uniforms.uScroll.value = THREE.MathUtils.damp(
-        shaderMatRef.current.uniforms.uScroll.value,
-        choreo.normalizedScroll,
-        6.0,
-        delta
-      );
-      shaderMatRef.current.uniforms.uPointer.value.x = THREE.MathUtils.damp(
-        shaderMatRef.current.uniforms.uPointer.value.x,
-        pointerRef.current.x,
-        4.2,
-        delta
-      );
-      shaderMatRef.current.uniforms.uPointer.value.y = THREE.MathUtils.damp(
-        shaderMatRef.current.uniforms.uPointer.value.y,
-        pointerRef.current.y,
-        4.2,
-        delta
-      );
-      shaderMatRef.current.uniforms.uDim.value = THREE.MathUtils.damp(
-        shaderMatRef.current.uniforms.uDim.value,
-        targetDim,
-        5.5,
-        delta
-      );
+      const tintDiff =
+        Math.abs(u.uTint.value.r - _targetColor.r) +
+        Math.abs(u.uTint.value.g - _targetColor.g) +
+        Math.abs(u.uTint.value.b - _targetColor.b);
+      if (tintDiff > 0.0004) {
+        u.uTint.value.lerp(_targetColor, 1 - Math.exp(-4.5 * delta));
+      }
+
+      u.uTime.value = elapsed;
+      u.uAspect.value = size.width / Math.max(1, size.height);
+      u.uCamOffset.value.set(camera.position.x * 0.03, camera.position.y * 0.03);
+
+      if (Math.abs(u.uScroll.value - choreo.normalizedScroll) > 0.0002) {
+        u.uScroll.value = THREE.MathUtils.damp(
+          u.uScroll.value,
+          choreo.normalizedScroll,
+          6.0,
+          delta
+        );
+      }
+      if (
+        Math.abs(u.uPointer.value.x - pointerRef.current.x) > 0.0004 ||
+        Math.abs(u.uPointer.value.y - pointerRef.current.y) > 0.0004
+      ) {
+        u.uPointer.value.x = THREE.MathUtils.damp(
+          u.uPointer.value.x,
+          pointerRef.current.x,
+          4.2,
+          delta
+        );
+        u.uPointer.value.y = THREE.MathUtils.damp(
+          u.uPointer.value.y,
+          pointerRef.current.y,
+          4.2,
+          delta
+        );
+      }
+      if (Math.abs(u.uDim.value - targetDim) > 0.0004) {
+        u.uDim.value = THREE.MathUtils.damp(u.uDim.value, targetDim, 5.5, delta);
+      }
     }
 
     if (particlesRef.current) {
+      if (backdropQuality === 'lite') {
+        frameSkipRef.current = (frameSkipRef.current + 1) & 1;
+        if (frameSkipRef.current !== 0) return;
+      }
       particlesRef.current.rotation.y = elapsed * 0.015 + pointerRef.current.x * 0.06;
       particlesRef.current.rotation.x = pointerRef.current.y * 0.03;
       const targetParticleOpacity =
         0.36 * Math.max(0.28, shaderMatRef.current?.uniforms.uDim.value ?? 1);
-      particleMaterial.opacity = THREE.MathUtils.damp(
-        particleMaterial.opacity,
-        targetParticleOpacity,
-        5.5,
-        delta
-      );
+      if (Math.abs(particleMaterial.opacity - targetParticleOpacity) > 0.001) {
+        particleMaterial.opacity = THREE.MathUtils.damp(
+          particleMaterial.opacity,
+          targetParticleOpacity,
+          5.5,
+          backdropQuality === 'lite' ? delta * 2 : delta
+        );
+      }
     }
   });
+
+  const fragmentShader =
+    backdropQuality === 'full' ? BACKDROP_FRAGMENT_FULL : BACKDROP_FRAGMENT_LITE;
 
   return (
     <group>
@@ -238,72 +371,14 @@ export const AtmosphereBackdrop: React.FC<AtmosphereBackdropProps> = ({
       <mesh frustumCulled={false} renderOrder={-1000}>
         <planeGeometry args={[1, 1, 1, 1]} />
         <shaderMaterial
+          key={backdropQuality === 'full' ? 'full' : 'lite'}
           ref={shaderMatRef}
           uniforms={uniforms}
           toneMapped={false}
           depthWrite={false}
           depthTest={false}
-          vertexShader={`
-            varying vec2 vUv;
-            void main() {
-              vUv = uv;
-              gl_Position = vec4(position.xy * 2.0, 0.9999, 1.0);
-            }
-          `}
-          fragmentShader={`
-            uniform float uTime;
-            uniform float uScroll;
-            uniform float uAspect;
-            uniform vec2 uPointer;
-            uniform vec2 uCamOffset;
-            uniform vec3 uTint;
-            uniform float uDim;
-            varying vec2 vUv;
-
-            float hash(vec2 p) {
-              return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-            }
-
-            float noise(vec2 p) {
-              vec2 i = floor(p);
-              vec2 f = fract(p);
-              vec2 u = f * f * (3.0 - 2.0 * f);
-              return mix(
-                mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-                mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-                u.y
-              );
-            }
-
-            void main() {
-              vec2 uv = vUv;
-              vec2 uvAspect = vec2((uv.x - 0.5) * clamp(uAspect, 0.85, 2.2), uv.y - 0.5);
-              vec2 center = vec2(uPointer.x * 0.08 + uCamOffset.x, 0.02 - uPointer.y * 0.05 + uCamOffset.y);
-
-              float n1 = noise(uv * 3.0 + uCamOffset + vec2(uTime * 0.035, uScroll * 1.2));
-              float n2 = noise(uv * 6.2 - uCamOffset + vec2(-uTime * 0.025, uScroll * 0.7));
-              float wave = n1 * 0.65 + n2 * 0.35;
-
-              float radial = 1.0 - smoothstep(0.05, 0.92, length(uvAspect - center));
-              float horizonGlow = exp(-abs(uv.y - (0.46 - uScroll * 0.1)) * 5.2);
-
-              vec3 baseAbyss = vec3(0.016, 0.013, 0.032);
-              vec3 deepViolet = vec3(0.085, 0.028, 0.19);
-              vec3 coolTealBlue = vec3(0.014, 0.078, 0.13);
-              vec3 subtleGold = vec3(0.83, 0.68, 0.22);
-
-              vec3 col = baseAbyss;
-              col += deepViolet * wave * 0.54 * uDim;
-              col += coolTealBlue * (1.0 - wave) * 0.36 * uDim;
-              col += uTint * (radial * 0.16 + horizonGlow * 0.085 * wave) * uDim;
-              col += subtleGold * pow(horizonGlow * n2, 3.0) * 0.04 * uDim;
-
-              float grain = (hash(uv * 800.0 + fract(uTime)) - 0.5) * 0.012;
-              col += grain;
-
-              gl_FragColor = vec4(col, 1.0);
-            }
-          `}
+          vertexShader={BACKDROP_VERTEX_SHADER}
+          fragmentShader={fragmentShader}
         />
       </mesh>
 

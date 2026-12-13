@@ -34,6 +34,7 @@ export interface CoinEdgeTextureSet {
 const coinTextureCache = new Map<string, CoinTextureSet>();
 const cardTextureCache = new Map<string, CardTextureSet>();
 const cardFinishCache = new Map<string, CardFinishTextureSet>();
+const cardBackRoughnessCache = new Map<string, THREE.CanvasTexture>();
 const coinEdgeCache = new Map<string, CoinEdgeTextureSet>();
 
 function drawRoundedRect(
@@ -816,6 +817,38 @@ export function getCachedGiftCardTextureSet(
   return set;
 }
 
+function getSharedCardBackRoughnessMap(
+  size: number,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const key = `back:${size}:${anisotropy}`;
+  const existing = cardBackRoughnessCache.get(key);
+  if (existing) return existing;
+
+  const backRoughCanvas = document.createElement('canvas');
+  backRoughCanvas.width = size;
+  backRoughCanvas.height = size;
+  const brCtx = backRoughCanvas.getContext('2d')!;
+  brCtx.fillStyle = '#B4B4B4';
+  brCtx.fillRect(0, 0, size, size);
+
+  const grainCount = Math.floor(size * 6);
+  for (let i = 0; i < grainCount; i++) {
+    const x = (((i * 733) % 997) / 997) * size;
+    const y = (((i * 419) % 991) / 991) * size;
+    const bright = i % 2 === 0 ? 255 : 0;
+    brCtx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, 0.065)`;
+    brCtx.fillRect(x, y, 2, 2);
+  }
+
+  const t = new THREE.CanvasTexture(backRoughCanvas);
+  t.colorSpace = THREE.NoColorSpace;
+  t.anisotropy = anisotropy;
+  t.needsUpdate = true;
+  cardBackRoughnessCache.set(key, t);
+  return t;
+}
+
 /**
  * Cached surface finish micro-grain bump + roughness maps per Gift Card laminate style.
  */
@@ -829,7 +862,7 @@ export function getCachedCardFinishMaps(
   const existing = cardFinishCache.get(key);
   if (existing) return existing;
 
-  const size = Math.min(384, tierConfig.detailMapSize);
+  const size = Math.min(320, tierConfig.detailMapSize);
   const bumpCanvas = document.createElement('canvas');
   bumpCanvas.width = size;
   bumpCanvas.height = size;
@@ -840,11 +873,6 @@ export function getCachedCardFinishMaps(
   roughCanvas.height = size;
   const rCtx = roughCanvas.getContext('2d')!;
 
-  const backRoughCanvas = document.createElement('canvas');
-  backRoughCanvas.width = size;
-  backRoughCanvas.height = size;
-  const brCtx = backRoughCanvas.getContext('2d')!;
-
   const isGloss = finish === 'high-gloss' || finish === 'gloss-pearl';
   const isMatte = finish === 'matte-slate' || finish === 'matte-obsidian' || finish === 'anodized-matte';
 
@@ -854,11 +882,8 @@ export function getCachedCardFinishMaps(
   rCtx.fillStyle = isGloss ? '#6A6A6A' : isMatte ? '#C8C8C8' : '#969696';
   rCtx.fillRect(0, 0, size, size);
 
-  brCtx.fillStyle = '#B4B4B4';
-  brCtx.fillRect(0, 0, size, size);
-
   // Subtle deterministic polymer/cardstock micro-grain (kept delicate so art stays clean)
-  const grainCount = isGloss ? Math.floor(size * 3) : Math.floor(size * 8);
+  const grainCount = isGloss ? Math.floor(size * 3) : Math.floor(size * 7);
   const grainAlpha = isGloss ? 0.025 : isMatte ? 0.075 : 0.045;
   for (let i = 0; i < grainCount; i++) {
     const x = ((i * 733) % 997) / 997 * size;
@@ -869,9 +894,6 @@ export function getCachedCardFinishMaps(
 
     rCtx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, ${grainAlpha * 0.85})`;
     rCtx.fillRect(x, y, 2, 2);
-
-    brCtx.fillStyle = `rgba(${bright}, ${bright}, ${bright}, 0.065)`;
-    brCtx.fillRect(x, y, 2, 2);
   }
 
   // Soft beveled frame contrast along card border
@@ -890,7 +912,7 @@ export function getCachedCardFinishMaps(
   const set: CardFinishTextureSet = {
     bumpMap: mkTex(bumpCanvas),
     roughnessMap: mkTex(roughCanvas),
-    backRoughnessMap: mkTex(backRoughCanvas),
+    backRoughnessMap: getSharedCardBackRoughnessMap(size, anisotropy),
   };
   cardFinishCache.set(key, set);
   return set;
@@ -914,9 +936,13 @@ export function disposeAllProceduralTextures(): void {
   cardFinishCache.forEach((set) => {
     set.bumpMap.dispose();
     set.roughnessMap.dispose();
-    set.backRoughnessMap.dispose();
   });
   cardFinishCache.clear();
+
+  cardBackRoughnessCache.forEach((tex) => {
+    tex.dispose();
+  });
+  cardBackRoughnessCache.clear();
 
   coinEdgeCache.forEach((set) => {
     set.bumpMap.dispose();

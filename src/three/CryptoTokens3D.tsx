@@ -23,7 +23,7 @@ import {
   applySolanaIridescentShader,
   updateShaderUniforms,
 } from '@/src/three/shaders/materialShaders';
-import { getSceneViewportProfile } from '@/src/three/responsiveScene';
+import { SceneViewportProfile } from '@/src/three/responsiveScene';
 import {
   ALL_TOKEN_IDS,
   applyRouteTransitionArc,
@@ -48,6 +48,7 @@ interface TokenRigRefs {
   selectionGroup: THREE.Group | null;
   hoverGroup: THREE.Group | null;
   dragGroup: THREE.Group | null;
+  backMesh: THREE.Mesh | null;
   momentumRing: THREE.Mesh | null;
   shaderMats: THREE.Material[];
 }
@@ -69,7 +70,10 @@ interface CryptoTokens3DProps {
   draggedAssetRef: React.MutableRefObject<AssetIdentifier | null>;
   onStartDirectDrag: (id: CryptoAssetId, clientX: number, clientY: number) => void;
   onHoverAsset: (id: CryptoAssetId, hovered: boolean) => void;
-  isSoftwareGl: boolean;
+  viewportProfileRef: React.MutableRefObject<SceneViewportProfile>;
+  elapsedRef: React.MutableRefObject<number>;
+  secondaryUpdateStride: 1 | 2;
+  pausedForDrawer?: boolean;
   qualityTier: RenderingQualityTier;
   marketMetricsRef: React.MutableRefObject<Record<CryptoSymbol, ConstellationMetric>>;
 }
@@ -79,6 +83,11 @@ interface SharedTokenGeometries {
   solDown: THREE.ExtrudeGeometry;
   ethUpper: THREE.ExtrudeGeometry;
   ethLower: THREE.ExtrudeGeometry;
+  ethCrossBar: THREE.BoxGeometry;
+  coinCylinder: THREE.CylinderGeometry;
+  coinRim: THREE.TorusGeometry;
+  coinFace: THREE.CircleGeometry;
+  momentumRing: THREE.RingGeometry;
 }
 
 function createSolanaBarGeometry(tiltSign: 1 | -1, bevelSegments: number): THREE.ExtrudeGeometry {
@@ -135,42 +144,39 @@ function createEthereumHalfGeometry(
 
 const SingleTokenSculpture: React.FC<{
   symbol: VisualTokenSymbol;
-  selected: boolean;
   hovered: boolean;
-  exchangeDirection: ExchangeDirection;
   tierConfig: QualityTierConfig;
   maxAnisotropy: number;
   sharedGeos: SharedTokenGeometries;
   registerShaderMats: (mats: THREE.Material[]) => void;
+  backMeshRef?: React.Ref<THREE.Mesh>;
   solTopRef?: React.Ref<THREE.Mesh>;
   solMidRef?: React.Ref<THREE.Mesh>;
   solBotRef?: React.Ref<THREE.Mesh>;
 }> = ({
   symbol,
-  selected,
   hovered,
-  exchangeDirection,
   tierConfig,
   maxAnisotropy,
   sharedGeos,
   registerShaderMats,
+  backMeshRef,
   solTopRef,
   solMidRef,
   solBotRef,
 }) => {
   const def = CRYPTO_VISUAL_ASSETS[symbol];
-  const segs = tierConfig.coinRadialSegments;
   const r = def.geometry.radius;
   const thick = def.geometry.thickness;
-  const rimTube = def.geometry.rimTube;
+  const isEth = def.representation === 'eth-crystal';
 
   const coinTexSet = useMemo(
-    () => getCachedCoinTextureSet(symbol, tierConfig, maxAnisotropy),
-    [symbol, tierConfig, maxAnisotropy]
+    () => (isEth ? null : getCachedCoinTextureSet(symbol, tierConfig, maxAnisotropy)),
+    [symbol, isEth, tierConfig, maxAnisotropy]
   );
   const edgeMaps = useMemo(
-    () => getCachedCoinEdgeMaps(tierConfig, maxAnisotropy),
-    [tierConfig, maxAnisotropy]
+    () => (isEth ? null : getCachedCoinEdgeMaps(tierConfig, maxAnisotropy)),
+    [isEth, tierConfig, maxAnisotropy]
   );
 
   // Restrained emissive whisper (zero idle light-bulb glow; subtle accent on hover)
@@ -210,21 +216,38 @@ const SingleTokenSculpture: React.FC<{
         emissiveIntensity: 0.01,
       });
 
-      return { kind: 'eth' as const, outerUpper, outerLower };
+      const crossBar = new THREE.MeshStandardMaterial({
+        color: '#94A3B8',
+        metalness: 0.82,
+        roughness: 0.26,
+        envMapIntensity: 0.55,
+      });
+
+      return { kind: 'eth' as const, outerUpper, outerLower, crossBar };
     }
 
-    if (def.representation === 'sol-bars') {
-      const chassis = new THREE.MeshPhysicalMaterial({
-        color: '#14151D',
-        metalness: 0.72,
-        roughness: 0.72,
-        bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
-        bumpScale: 0.008,
-        roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
-        clearcoat: 0.16,
-        clearcoatRoughness: 0.36,
-        envMapIntensity: 0.46,
-      });
+    if (def.representation === 'sol-bars' && coinTexSet && edgeMaps) {
+      const chassis = tierConfig.enableBackClearcoat
+        ? new THREE.MeshPhysicalMaterial({
+            color: '#14151D',
+            metalness: 0.72,
+            roughness: 0.72,
+            bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
+            bumpScale: 0.008,
+            roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
+            clearcoat: 0.16,
+            clearcoatRoughness: 0.36,
+            envMapIntensity: 0.46,
+          })
+        : new THREE.MeshStandardMaterial({
+            color: '#14151D',
+            metalness: 0.72,
+            roughness: 0.72,
+            bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
+            bumpScale: 0.008,
+            roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
+            envMapIntensity: 0.46,
+          });
 
       const rim = new THREE.MeshStandardMaterial({
         color: '#2A2C3D',
@@ -268,35 +291,52 @@ const SingleTokenSculpture: React.FC<{
     }
 
     const isBrushedBullion = def.material.surfaceFinish === 'brushed-gold';
+    const anisotropyVal = tierConfig.enableAnisotropy
+      ? isBrushedBullion
+        ? 0.22
+        : 0.08
+      : 0;
+
     const frontMat = new THREE.MeshPhysicalMaterial({
-      map: coinTexSet.faceMap,
-      bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
+      map: coinTexSet!.faceMap,
+      bumpMap: tierConfig.enableNormalMaps ? coinTexSet!.bumpMap : null,
       bumpScale: symbol === 'BTC' ? 0.018 : 0.015,
-      roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
-      metalnessMap: coinTexSet.metalnessMap,
+      roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet!.roughnessMap : null,
+      metalnessMap: coinTexSet!.metalnessMap,
       metalness: def.material.metalness,
       roughness: def.material.roughness,
       clearcoat: def.material.clearcoat,
       clearcoatRoughness: isBrushedBullion ? 0.28 : 0.24,
-      anisotropy: isBrushedBullion ? 0.22 : 0.08,
+      anisotropy: anisotropyVal,
       envMapIntensity: def.material.envMapIntensity,
       emissive: new THREE.Color(def.material.accentColor),
       emissiveIntensity: 0.0,
     });
 
-    const backMat = new THREE.MeshPhysicalMaterial({
-      map: coinTexSet.faceMap,
-      bumpMap: tierConfig.enableNormalMaps ? coinTexSet.bumpMap : null,
-      bumpScale: symbol === 'BTC' ? 0.018 : 0.015,
-      roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet.roughnessMap : null,
-      metalnessMap: coinTexSet.metalnessMap,
-      metalness: def.material.metalness,
-      roughness: def.material.roughness,
-      clearcoat: def.material.clearcoat,
-      clearcoatRoughness: isBrushedBullion ? 0.28 : 0.24,
-      anisotropy: isBrushedBullion ? 0.22 : 0.08,
-      envMapIntensity: def.material.envMapIntensity,
-    });
+    const backMat = tierConfig.enableBackClearcoat
+      ? new THREE.MeshPhysicalMaterial({
+          map: coinTexSet!.faceMap,
+          bumpMap: tierConfig.enableNormalMaps ? coinTexSet!.bumpMap : null,
+          bumpScale: symbol === 'BTC' ? 0.018 : 0.015,
+          roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet!.roughnessMap : null,
+          metalnessMap: coinTexSet!.metalnessMap,
+          metalness: def.material.metalness,
+          roughness: def.material.roughness,
+          clearcoat: def.material.clearcoat,
+          clearcoatRoughness: isBrushedBullion ? 0.28 : 0.24,
+          anisotropy: anisotropyVal,
+          envMapIntensity: def.material.envMapIntensity,
+        })
+      : new THREE.MeshStandardMaterial({
+          map: coinTexSet!.faceMap,
+          bumpMap: tierConfig.enableNormalMaps ? coinTexSet!.bumpMap : null,
+          bumpScale: symbol === 'BTC' ? 0.018 : 0.015,
+          roughnessMap: tierConfig.enableRoughnessMaps ? coinTexSet!.roughnessMap : null,
+          metalnessMap: coinTexSet!.metalnessMap,
+          metalness: def.material.metalness,
+          roughness: def.material.roughness,
+          envMapIntensity: def.material.envMapIntensity,
+        });
 
     if (tierConfig.enableCustomShaders) {
       applyMedallionShader(frontMat, {
@@ -305,25 +345,37 @@ const SingleTokenSculpture: React.FC<{
         sheenStrength: isBrushedBullion ? 0.05 : 0.04,
         brushStrength: 0.0,
       });
-      applyMedallionShader(backMat, {
-        cacheKey: `${symbol}-back-${tierConfig.tier}`,
-        accentColor: def.material.accentColor,
-        sheenStrength: isBrushedBullion ? 0.04 : 0.03,
-        brushStrength: 0.0,
-      });
+      if (tierConfig.enableBackClearcoat && backMat instanceof THREE.MeshPhysicalMaterial) {
+        applyMedallionShader(backMat, {
+          cacheKey: `${symbol}-back-${tierConfig.tier}`,
+          accentColor: def.material.accentColor,
+          sheenStrength: isBrushedBullion ? 0.04 : 0.03,
+          brushStrength: 0.0,
+        });
+      }
     }
 
-    const edgeMat = new THREE.MeshPhysicalMaterial({
-      color: def.material.rimColor,
-      metalness: 0.82,
-      roughness: 0.72,
-      bumpMap: tierConfig.enableNormalMaps ? edgeMaps.bumpMap : null,
-      bumpScale: 0.014,
-      roughnessMap: tierConfig.enableRoughnessMaps ? edgeMaps.roughnessMap : null,
-      clearcoat: 0.18,
-      clearcoatRoughness: 0.28,
-      envMapIntensity: def.material.envMapIntensity + 0.05,
-    });
+    const edgeMat = tierConfig.enableBackClearcoat
+      ? new THREE.MeshPhysicalMaterial({
+          color: def.material.rimColor,
+          metalness: 0.82,
+          roughness: 0.72,
+          bumpMap: tierConfig.enableNormalMaps ? edgeMaps!.bumpMap : null,
+          bumpScale: 0.014,
+          roughnessMap: tierConfig.enableRoughnessMaps ? edgeMaps!.roughnessMap : null,
+          clearcoat: 0.18,
+          clearcoatRoughness: 0.28,
+          envMapIntensity: def.material.envMapIntensity + 0.05,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: def.material.rimColor,
+          metalness: 0.82,
+          roughness: 0.72,
+          bumpMap: tierConfig.enableNormalMaps ? edgeMaps!.bumpMap : null,
+          bumpScale: 0.014,
+          roughnessMap: tierConfig.enableRoughnessMaps ? edgeMaps!.roughnessMap : null,
+          envMapIntensity: def.material.envMapIntensity + 0.05,
+        });
 
     const rimMat = new THREE.MeshStandardMaterial({
       color: def.material.rimColor,
@@ -341,7 +393,10 @@ const SingleTokenSculpture: React.FC<{
         ? [materials.outerUpper, materials.outerLower]
         : materials.kind === 'sol'
           ? [materials.barTop, materials.barMid, materials.barBot]
-          : [materials.frontMat, materials.backMat];
+          : materials.backMat instanceof THREE.MeshPhysicalMaterial &&
+              materials.backMat.userData?.shaderUniforms
+            ? [materials.frontMat, materials.backMat]
+            : [materials.frontMat];
     registerShaderMats(activeMats);
 
     return () => {
@@ -349,6 +404,7 @@ const SingleTokenSculpture: React.FC<{
       if (materials.kind === 'eth') {
         materials.outerUpper.dispose();
         materials.outerLower.dispose();
+        materials.crossBar.dispose();
       } else if (materials.kind === 'sol') {
         materials.chassis.dispose();
         materials.rim.dispose();
@@ -393,15 +449,11 @@ const SingleTokenSculpture: React.FC<{
           material={materials.outerLower}
           position={[0, hovered ? -0.06 : -0.04, 0]}
         />
-        <mesh position={[0, 0.03, 0]}>
-          <boxGeometry args={[0.66, 0.035, 0.15]} />
-          <meshStandardMaterial
-            color="#94A3B8"
-            metalness={0.82}
-            roughness={0.26}
-            envMapIntensity={0.55}
-          />
-        </mesh>
+        <mesh
+          geometry={sharedGeos.ethCrossBar}
+          material={materials.crossBar}
+          position={[0, 0.03, 0]}
+        />
       </group>
     );
   }
@@ -409,14 +461,17 @@ const SingleTokenSculpture: React.FC<{
   if (materials.kind === 'sol') {
     return (
       <group>
-        <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.chassis}>
-          <cylinderGeometry args={[r, r, 0.09, segs]} />
-        </mesh>
-        <mesh material={materials.rim}>
-          <torusGeometry
-            args={[r, 0.04, tierConfig.torusRadialSegments, tierConfig.torusTubularSegments]}
-          />
-        </mesh>
+        <mesh
+          geometry={sharedGeos.coinCylinder}
+          material={materials.chassis}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[r, 0.09, r]}
+        />
+        <mesh
+          geometry={sharedGeos.coinRim}
+          material={materials.rim}
+          scale={[r, r, r * 0.88]}
+        />
         <mesh
           ref={solTopRef}
           geometry={sharedGeos.solUp}
@@ -439,26 +494,34 @@ const SingleTokenSculpture: React.FC<{
     );
   }
 
+  const faceRadius = r * 0.935;
   return (
     <group>
-      <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.edgeMat}>
-        <cylinderGeometry args={[r, r, thick, segs]} />
-      </mesh>
-      <mesh material={materials.rimMat}>
-        <torusGeometry
-          args={[r, rimTube, tierConfig.torusRadialSegments, tierConfig.torusTubularSegments]}
-        />
-      </mesh>
-      <mesh position={[0, 0, thick * 0.54]} material={materials.frontMat}>
-        <circleGeometry args={[r * 0.935, segs]} />
-      </mesh>
       <mesh
+        geometry={sharedGeos.coinCylinder}
+        material={materials.edgeMat}
+        rotation={[Math.PI / 2, 0, 0]}
+        scale={[r, thick, r]}
+      />
+      <mesh
+        geometry={sharedGeos.coinRim}
+        material={materials.rimMat}
+        scale={[r, r, r]}
+      />
+      <mesh
+        geometry={sharedGeos.coinFace}
+        material={materials.frontMat}
+        position={[0, 0, thick * 0.54]}
+        scale={[faceRadius, faceRadius, 1]}
+      />
+      <mesh
+        ref={backMeshRef}
+        geometry={sharedGeos.coinFace}
+        material={materials.backMat}
         position={[0, 0, -thick * 0.54]}
         rotation={[0, Math.PI, 0]}
-        material={materials.backMat}
-      >
-        <circleGeometry args={[r * 0.935, segs]} />
-      </mesh>
+        scale={[faceRadius, faceRadius, 1]}
+      />
     </group>
   );
 };
@@ -480,14 +543,18 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
   draggedAssetRef,
   onStartDirectDrag,
   onHoverAsset,
-  isSoftwareGl,
+  viewportProfileRef,
+  elapsedRef,
+  secondaryUpdateStride,
+  pausedForDrawer = false,
   qualityTier,
   marketMetricsRef,
 }) => {
-  const { camera, size, gl } = useThree();
+  const { camera, gl } = useThree();
   const rigMapRef = useRef<Record<string, TokenRigRefs>>({});
   const rigInitializedRef = useRef<Record<string, boolean>>({});
   const tapPulseMapRef = useRef<Record<string, number>>({});
+  const frameTickRef = useRef(0);
   const solBarsRef = useRef<{
     top: THREE.Mesh | null;
     mid: THREE.Mesh | null;
@@ -498,14 +565,31 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
   const tierConfig = useMemo(() => getQualityTierConfig(qualityTier), [qualityTier]);
   const maxAnisotropy = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
 
+  // Pooled geometry instances shared across all 8 cryptocurrency sculptures
   const sharedGeos = useMemo<SharedTokenGeometries>(() => {
+    const segs = tierConfig.coinRadialSegments;
     return {
       solUp: createSolanaBarGeometry(1, tierConfig.bevelSegments),
       solDown: createSolanaBarGeometry(-1, tierConfig.bevelSegments),
       ethUpper: createEthereumHalfGeometry(true, tierConfig.bevelSegments),
       ethLower: createEthereumHalfGeometry(false, tierConfig.bevelSegments),
+      ethCrossBar: new THREE.BoxGeometry(0.66, 0.035, 0.15),
+      coinCylinder: new THREE.CylinderGeometry(1, 1, 1, segs),
+      coinRim: new THREE.TorusGeometry(
+        1,
+        0.051,
+        tierConfig.torusRadialSegments,
+        tierConfig.torusTubularSegments
+      ),
+      coinFace: new THREE.CircleGeometry(1, segs),
+      momentumRing: new THREE.RingGeometry(1.18, 1.24, Math.max(28, Math.round(segs * 0.75))),
     };
-  }, [tierConfig.bevelSegments]);
+  }, [
+    tierConfig.bevelSegments,
+    tierConfig.coinRadialSegments,
+    tierConfig.torusRadialSegments,
+    tierConfig.torusTubularSegments,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -513,8 +597,29 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
       sharedGeos.solDown.dispose();
       sharedGeos.ethUpper.dispose();
       sharedGeos.ethLower.dispose();
+      sharedGeos.ethCrossBar.dispose();
+      sharedGeos.coinCylinder.dispose();
+      sharedGeos.coinRim.dispose();
+      sharedGeos.coinFace.dispose();
+      sharedGeos.momentumRing.dispose();
     };
   }, [sharedGeos]);
+
+  // Reusable mutable context object — zero per-frame object spread allocations
+  const evalCtxRef = useRef<SceneEvalContext>({
+    scene: 'hero',
+    selectedAsset,
+    exchangeDirection,
+    selectedCardId,
+    cardFlipped,
+    heroActionFocus: null,
+    pointer: { x: 0, y: 0 },
+    profile: viewportProfileRef.current,
+    zones: protectedZonesRef.current,
+    elapsed: 0,
+    scrollProgress: 0,
+    marketMetrics: marketMetricsRef.current,
+  });
 
   const ensureRig = (id: CryptoAssetId): TokenRigRefs => {
     if (!rigMapRef.current[id]) {
@@ -524,6 +629,7 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         selectionGroup: null,
         hoverGroup: null,
         dragGroup: null,
+        backMesh: null,
         momentumRing: null,
         shaderMats: [],
       };
@@ -542,25 +648,26 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
     };
   }, [hoveredSymbol]);
 
-  useFrame((state, rawDelta) => {
+  useFrame((_, rawDelta) => {
+    if (pausedForDrawer) return;
     const delta = Math.min(rawDelta, 0.05);
-    const elapsed = state.clock.getElapsedTime();
-    const profile = getSceneViewportProfile(size.width, size.height, isSoftwareGl);
+    const elapsed = elapsedRef.current;
+    const profile = viewportProfileRef.current;
     const choreo = choreographyRef.current;
+    frameTickRef.current++;
 
-    const sharedEval: Omit<SceneEvalContext, 'scene'> = {
-      selectedAsset,
-      exchangeDirection,
-      selectedCardId,
-      cardFlipped,
-      heroActionFocus: heroActionFocusRef.current,
-      pointer: pointerRef.current,
-      profile,
-      zones: protectedZonesRef.current,
-      elapsed,
-      scrollProgress: scrollProgressRef.current,
-      marketMetrics: marketMetricsRef.current,
-    };
+    const evalCtx = evalCtxRef.current;
+    evalCtx.selectedAsset = selectedAsset;
+    evalCtx.exchangeDirection = exchangeDirection;
+    evalCtx.selectedCardId = selectedCardId;
+    evalCtx.cardFlipped = cardFlipped;
+    evalCtx.heroActionFocus = heroActionFocusRef.current;
+    evalCtx.pointer = pointerRef.current;
+    evalCtx.profile = profile;
+    evalCtx.zones = protectedZonesRef.current;
+    evalCtx.elapsed = elapsed;
+    evalCtx.scrollProgress = scrollProgressRef.current;
+    evalCtx.marketMetrics = marketMetricsRef.current;
 
     const isBlending =
       choreo.fromScene !== choreo.toScene && choreo.transitionProgress > 0.0005;
@@ -569,31 +676,42 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
       (choreo.fromScene === 'markets' ? 1 - blendT : 0) +
       (choreo.toScene === 'markets' ? blendT : 0);
 
-    for (const id of ALL_TOKEN_IDS) {
+    for (let idx = 0; idx < ALL_TOKEN_IDS.length; idx++) {
+      const id = ALL_TOKEN_IDS[idx];
       const rig = rigMapRef.current[id];
-      if (!rig?.sceneGroup) continue;
+      const sg = rig?.sceneGroup;
+      if (!rig || !sg) continue;
 
-      const poseA = resolveTokenScenePose(
-        id,
-        { ...sharedEval, scene: choreo.fromScene },
-        camera
-      );
+      evalCtx.scene = choreo.fromScene;
+      const poseA = resolveTokenScenePose(id, evalCtx, camera);
       const def = CRYPTO_VISUAL_ASSETS[id];
-      const phase = getAssetPhase(id);
       const interaction = getAssetInteractionState('token', id);
       const isSelected = def.commerciallyAvailable && id === selectedAsset;
 
-      const rawTargetPose = isBlending
-        ? blendTransformPoses(
-            poseA,
-            resolveTokenScenePose(
-              id,
-              { ...sharedEval, scene: choreo.toScene },
-              camera
-            ),
-            choreo.transitionProgress
-          )
-        : poseA;
+      // Fast cull for offstage non-visible tokens when not blending or selected
+      if (
+        !isSelected &&
+        !isBlending &&
+        !poseA.visible &&
+        !sg.visible &&
+        interaction.hoverAmount < 0.002 &&
+        rigInitializedRef.current[id]
+      ) {
+        if (rig.momentumRing && rig.momentumRing.visible) {
+          rig.momentumRing.visible = false;
+        }
+        continue;
+      }
+
+      const phase = getAssetPhase(id);
+
+      let rawTargetPose = poseA;
+      if (isBlending) {
+        evalCtx.scene = choreo.toScene;
+        const poseB = resolveTokenScenePose(id, evalCtx, camera);
+        rawTargetPose = blendTransformPoses(poseA, poseB, choreo.transitionProgress);
+      }
+
       const targetPose =
         isBlending && choreo.transitionOwner === 'route'
           ? applyRouteTransitionArc(
@@ -618,28 +736,36 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
             ? 12.5
             : 9.5;
       const hoverTarget = isHovered && !isDragged ? 1 : 0;
-      interaction.hoverAmount = THREE.MathUtils.damp(
-        interaction.hoverAmount,
-        hoverTarget,
-        hoverDamp,
-        delta
-      );
+      if (hoverTarget > 0 || interaction.hoverAmount > 0.001) {
+        interaction.hoverAmount = THREE.MathUtils.damp(
+          interaction.hoverAmount,
+          hoverTarget,
+          hoverDamp,
+          delta
+        );
+      } else {
+        interaction.hoverAmount = 0;
+      }
 
-      const tapPulse = THREE.MathUtils.damp(
-        tapPulseMapRef.current[id] ?? 0,
-        0,
-        7.5,
-        delta
-      );
+      const prevPulse = tapPulseMapRef.current[id] ?? 0;
+      const tapPulse =
+        prevPulse > 0.002 ? THREE.MathUtils.damp(prevPulse, 0, 7.5, delta) : 0;
       tapPulseMapRef.current[id] = tapPulse > 0.002 ? tapPulse : 0;
 
-      // Update custom material shader uniforms cleanly in lockstep with hover/selection
+      // Update custom material shader uniforms only when visible and active/selected
       const activeShaderLevel = Math.min(
         1,
         interaction.hoverAmount + (isDragged ? 0.65 : 0) + tapPulse * 0.5
       );
-      for (const mat of rig.shaderMats) {
-        updateShaderUniforms(mat, elapsed + phase, activeShaderLevel, isSelected);
+      if (
+        tierConfig.enableCustomShaders &&
+        sg.visible &&
+        rig.shaderMats.length > 0 &&
+        (isSelected || activeShaderLevel > 0.002)
+      ) {
+        for (let m = 0; m < rig.shaderMats.length; m++) {
+          updateShaderUniforms(rig.shaderMats[m], elapsed + phase, activeShaderLevel, isSelected);
+        }
       }
 
       if (!interaction.isDragging) {
@@ -657,24 +783,16 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
           interaction.velRotX *= decay;
           interaction.velRotY *= decay;
         }
-        if (targetPose.inspectionWeight < 0.15) {
-          interaction.dragRotX = THREE.MathUtils.damp(
-            interaction.dragRotX,
-            0,
-            4.2,
-            delta
-          );
-          interaction.dragRotY = THREE.MathUtils.damp(
-            interaction.dragRotY,
-            0,
-            4.2,
-            delta
-          );
+        if (
+          targetPose.inspectionWeight < 0.15 &&
+          (Math.abs(interaction.dragRotX) > 0.001 || Math.abs(interaction.dragRotY) > 0.001)
+        ) {
+          interaction.dragRotX = THREE.MathUtils.damp(interaction.dragRotX, 0, 4.2, delta);
+          interaction.dragRotY = THREE.MathUtils.damp(interaction.dragRotY, 0, 4.2, delta);
         }
       }
 
       // Layer 1: Scene-controlled base transform
-      const sg = rig.sceneGroup;
       if (!rigInitializedRef.current[id]) {
         rigInitializedRef.current[id] = true;
         sg.position.set(targetPose.x, targetPose.y, targetPose.z);
@@ -699,17 +817,36 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         sg.visible = targetPose.visible || nextScale > 0.075;
       }
 
-      // Layer 2: Ambient organic motion
-      if (rig.ambientGroup) {
+      if (!sg.visible) {
+        if (rig.momentumRing && rig.momentumRing.visible) {
+          rig.momentumRing.visible = false;
+        }
+        continue;
+      }
+
+      const isPrimaryFocus =
+        isSelected || isHovered || isDragged || targetPose.inspectionWeight >= 0.25;
+      const shouldUpdateSecondary =
+        isPrimaryFocus ||
+        secondaryUpdateStride === 1 ||
+        (frameTickRef.current + idx) % secondaryUpdateStride === 0;
+
+      // Layer 2: Ambient organic motion (staggered cadence for secondary background tokens in Battery Saver)
+      if (rig.ambientGroup && shouldUpdateSecondary) {
         const ag = rig.ambientGroup;
         const dragAtten = isDragged ? 0.15 : 1 - interaction.hoverAmount * 0.55;
         const ambW = targetPose.ambientWeight * dragAtten;
-        const swayAmp = def.interaction.idleSwayAmplitude * 0.85;
-        const speedMul = 0.82 + (phase % 1.0) * 0.34;
-        ag.position.y = Math.cos(elapsed * (0.65 * speedMul) + phase) * 0.08 * ambW;
-        ag.position.x = Math.sin(elapsed * (0.48 * speedMul) + phase * 1.4) * 0.045 * ambW;
-        ag.rotation.y = Math.sin(elapsed * (0.52 * speedMul) + phase) * swayAmp * ambW;
-        ag.rotation.x = Math.cos(elapsed * (0.41 * speedMul) + phase * 0.7) * 0.11 * ambW;
+        if (ambW > 0.001) {
+          const swayAmp = def.interaction.idleSwayAmplitude * 0.85;
+          const speedMul = 0.82 + (phase % 1.0) * 0.34;
+          ag.position.y = Math.cos(elapsed * (0.65 * speedMul) + phase) * 0.08 * ambW;
+          ag.position.x = Math.sin(elapsed * (0.48 * speedMul) + phase * 1.4) * 0.045 * ambW;
+          ag.rotation.y = Math.sin(elapsed * (0.52 * speedMul) + phase) * swayAmp * ambW;
+          ag.rotation.x = Math.cos(elapsed * (0.41 * speedMul) + phase * 0.7) * 0.11 * ambW;
+        } else {
+          ag.position.set(0, 0, 0);
+          ag.rotation.set(0, 0, 0);
+        }
       }
 
       // Layer 3: Selection emphasis
@@ -717,61 +854,73 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
         const selG = rig.selectionGroup;
         const selW = isSelected ? targetPose.inspectionWeight : 0;
         const targetSelScale = 1 + 0.035 * selW;
-        const s = THREE.MathUtils.damp(selG.scale.x, targetSelScale, 8, delta);
-        selG.scale.setScalar(s);
-        selG.position.z = THREE.MathUtils.damp(selG.position.z, 0.06 * selW, 8, delta);
+        if (
+          Math.abs(selG.scale.x - targetSelScale) > 0.0005 ||
+          Math.abs(selG.position.z - 0.06 * selW) > 0.0005
+        ) {
+          const s = THREE.MathUtils.damp(selG.scale.x, targetSelScale, 8, delta);
+          selG.scale.setScalar(s);
+          selG.position.z = THREE.MathUtils.damp(selG.position.z, 0.06 * selW, 8, delta);
+        }
       }
 
       // Layer 4: Representation-specific hover interaction + mobile tap-depth pulse
       if (rig.hoverGroup) {
         const hg = rig.hoverGroup;
         const h = interaction.hoverAmount;
-        const scaleBoost =
-          def.representation === 'eth-crystal'
-            ? 0.11
-            : def.representation === 'sol-bars'
-              ? 0.1
-              : 0.095;
-        const liftY = def.representation === 'eth-crystal' ? 0.1 : 0.025;
-        const yawAmp =
-          def.representation === 'eth-crystal'
-            ? 0.36
-            : def.representation === 'sol-bars'
-              ? 0.3
-              : 0.24;
-        const pitchAmp =
-          def.representation === 'sol-bars'
-            ? 0.24
-            : def.representation === 'eth-crystal'
-              ? 0.21
-              : 0.16;
+        if (
+          h > 0.001 ||
+          tapPulse > 0.001 ||
+          Math.abs(hg.scale.x - 1) > 0.001 ||
+          Math.abs(hg.position.z) > 0.001
+        ) {
+          const scaleBoost =
+            def.representation === 'eth-crystal'
+              ? 0.11
+              : def.representation === 'sol-bars'
+                ? 0.1
+                : 0.095;
+          const liftY = def.representation === 'eth-crystal' ? 0.1 : 0.025;
+          const yawAmp =
+            def.representation === 'eth-crystal'
+              ? 0.36
+              : def.representation === 'sol-bars'
+                ? 0.3
+                : 0.24;
+          const pitchAmp =
+            def.representation === 'sol-bars'
+              ? 0.24
+              : def.representation === 'eth-crystal'
+                ? 0.21
+                : 0.16;
 
-        const hScale = THREE.MathUtils.damp(
-          hg.scale.x,
-          1 + scaleBoost * h + 0.055 * tapPulse,
-          hoverDamp,
-          delta
-        );
-        hg.scale.setScalar(hScale);
-        hg.position.z = THREE.MathUtils.damp(
-          hg.position.z,
-          0.24 * h + 0.18 * tapPulse,
-          hoverDamp,
-          delta
-        );
-        hg.position.y = THREE.MathUtils.damp(hg.position.y, liftY * h, hoverDamp, delta);
-        hg.rotation.y = THREE.MathUtils.damp(
-          hg.rotation.y,
-          pointerRef.current.x * yawAmp * h,
-          hoverDamp,
-          delta
-        );
-        hg.rotation.x = THREE.MathUtils.damp(
-          hg.rotation.x,
-          -pointerRef.current.y * pitchAmp * h,
-          hoverDamp,
-          delta
-        );
+          const hScale = THREE.MathUtils.damp(
+            hg.scale.x,
+            1 + scaleBoost * h + 0.055 * tapPulse,
+            hoverDamp,
+            delta
+          );
+          hg.scale.setScalar(hScale);
+          hg.position.z = THREE.MathUtils.damp(
+            hg.position.z,
+            0.24 * h + 0.18 * tapPulse,
+            hoverDamp,
+            delta
+          );
+          hg.position.y = THREE.MathUtils.damp(hg.position.y, liftY * h, hoverDamp, delta);
+          hg.rotation.y = THREE.MathUtils.damp(
+            hg.rotation.y,
+            pointerRef.current.x * yawAmp * h,
+            hoverDamp,
+            delta
+          );
+          hg.rotation.x = THREE.MathUtils.damp(
+            hg.rotation.x,
+            -pointerRef.current.y * pitchAmp * h,
+            hoverDamp,
+            delta
+          );
+        }
       }
 
       // Layer 4b: Dynamic 3-bar separation for SOL layered sculpture
@@ -831,18 +980,30 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
               0,
               1
             );
-        dg.rotation.y = THREE.MathUtils.damp(
-          dg.rotation.y,
-          interaction.dragRotY * dragApplyWeight + tapPulse * 0.14,
-          12,
-          delta
-        );
-        dg.rotation.x = THREE.MathUtils.damp(
-          dg.rotation.x,
-          interaction.dragRotX * dragApplyWeight,
-          12,
-          delta
-        );
+        const targetY = interaction.dragRotY * dragApplyWeight + tapPulse * 0.14;
+        const targetX = interaction.dragRotX * dragApplyWeight;
+        if (
+          Math.abs(dg.rotation.y - targetY) > 0.0005 ||
+          Math.abs(dg.rotation.x - targetX) > 0.0005
+        ) {
+          dg.rotation.y = THREE.MathUtils.damp(dg.rotation.y, targetY, 12, delta);
+          dg.rotation.x = THREE.MathUtils.damp(dg.rotation.x, targetX, 12, delta);
+        }
+
+        // Cull coin rear face draw call while facing forward (re-shown immediately when rotated past ~68 deg)
+        if (rig.backMesh) {
+          const totalYaw =
+            Math.abs(sg.rotation.y) +
+            Math.abs(rig.ambientGroup?.rotation.y ?? 0) +
+            Math.abs(rig.hoverGroup?.rotation.y ?? 0) +
+            Math.abs(dg.rotation.y);
+          const totalPitch =
+            Math.abs(sg.rotation.x) +
+            Math.abs(rig.ambientGroup?.rotation.x ?? 0) +
+            Math.abs(rig.hoverGroup?.rotation.x ?? 0) +
+            Math.abs(dg.rotation.x);
+          rig.backMesh.visible = totalYaw > 1.18 || totalPitch > 1.18;
+        }
       }
 
       // Layer 6: Separate non-recoloring contextual 24h momentum ring strictly for 'markets' scene
@@ -863,9 +1024,8 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
           const focusBoost = isSelected ? 0.34 : isHovered ? 0.36 : 0.2;
           mat.opacity = focusBoost * marketsWeight;
           const cadence = metric?.activityCadence ?? 1.0;
-          const breath =
-            1 + Math.sin(elapsed * (1.25 * cadence) + phase) * 0.025;
-          ring.scale.setScalar(breath);
+          const breath = 1 + Math.sin(elapsed * (1.25 * cadence) + phase) * 0.025;
+          ring.scale.setScalar(def.geometry.radius * breath);
         }
       }
 
@@ -892,7 +1052,8 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
     <group>
       {ALL_TOKEN_IDS.map((symbol) => {
         const rig = ensureRig(symbol);
-        const isSol = CRYPTO_VISUAL_ASSETS[symbol].representation === 'sol-bars';
+        const def = CRYPTO_VISUAL_ASSETS[symbol];
+        const isSol = def.representation === 'sol-bars';
         return (
           <group
             key={symbol}
@@ -935,14 +1096,15 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
                   >
                     <SingleTokenSculpture
                       symbol={symbol}
-                      selected={symbol === selectedAsset}
                       hovered={hoveredSymbol === symbol}
-                      exchangeDirection={exchangeDirection}
                       tierConfig={tierConfig}
                       maxAnisotropy={maxAnisotropy}
                       sharedGeos={sharedGeos}
                       registerShaderMats={(mats) => {
                         rig.shaderMats = mats;
+                      }}
+                      backMeshRef={(el) => {
+                        rig.backMesh = el;
                       }}
                       solTopRef={
                         isSol
@@ -966,21 +1128,16 @@ export const CryptoTokens3D: React.FC<CryptoTokens3DProps> = ({
                           : undefined
                       }
                     />
-                    {CRYPTO_VISUAL_ASSETS[symbol].commerciallyAvailable && (
+                    {def.commerciallyAvailable && (
                       <mesh
                         ref={(el) => {
                           rig.momentumRing = el;
                         }}
+                        geometry={sharedGeos.momentumRing}
+                        scale={def.geometry.radius}
                         visible={false}
                         position={[0, 0, -0.22]}
                       >
-                        <ringGeometry
-                          args={[
-                            CRYPTO_VISUAL_ASSETS[symbol].geometry.radius * 1.18,
-                            CRYPTO_VISUAL_ASSETS[symbol].geometry.radius * 1.24,
-                            48,
-                          ]}
-                        />
                         <meshBasicMaterial
                           color="#8D899E"
                           transparent

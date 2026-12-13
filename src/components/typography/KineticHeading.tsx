@@ -70,7 +70,7 @@ export const DirectionalText: React.FC<DirectionalTextProps> = ({
   }
 
   return (
-    <span className={cn('inline-block overflow-hidden align-baseline', className)}>
+    <span className={cn('inline-block align-baseline [clip-path:inset(0)]', className)}>
       <motion.span
         key={text}
         initial={{

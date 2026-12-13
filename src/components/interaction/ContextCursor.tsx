@@ -30,6 +30,13 @@ export const ContextCursor: React.FC = () => {
     if (!cursorEnabled || !cursorInitialized) return;
 
     let rafId = 0;
+    let lastActivityAt = performance.now();
+
+    const scheduleTick = () => {
+      if (!rafId && document.visibilityState !== 'hidden') {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
 
     const tick = () => {
       try {
@@ -49,14 +56,18 @@ export const ContextCursor: React.FC = () => {
         const shouldShow = p.visible && presentation.mode !== 'native-form';
         root.style.opacity = shouldShow ? '1' : '0';
 
+        let settled = !p.visible || presentation.mode === 'native-form';
+
         if (p.visible) {
           const s = smoothPosRef.current;
           const isImmediate =
             reducedMotion || presentation.mode === 'dragging' || !s.initialized;
           const lerpFactor = isImmediate ? 1 : MOTION_TOKENS.cursor.lerpPos;
 
-          s.x += (p.x - s.x) * lerpFactor;
-          s.y += (p.y - s.y) * lerpFactor;
+          const dx = p.x - s.x;
+          const dy = p.y - s.y;
+          s.x += dx * lerpFactor;
+          s.y += dy * lerpFactor;
           s.initialized = true;
 
           // Subtle velocity-informed reticle micro-response without sacrificing aiming precision
@@ -72,33 +83,34 @@ export const ContextCursor: React.FC = () => {
             2
           )}px, 0)`;
 
+          let targetScale = 1;
+          switch (presentation.mode) {
+            case 'navigation':
+              targetScale = 1.15;
+              break;
+            case 'cta':
+            case 'external':
+              targetScale = 1.25;
+              break;
+            case 'drag-ready':
+              targetScale = 1.35;
+              break;
+            case 'token-inspect':
+            case 'card-inspect':
+              targetScale = 1.48;
+              break;
+            case 'dragging':
+              targetScale = 0.78;
+              break;
+            case 'disabled':
+              targetScale = 0.92;
+              break;
+            default:
+              targetScale = 1;
+          }
+          const dScale = targetScale - s.scale;
           if (ringRef.current) {
-            let targetScale = 1;
-            switch (presentation.mode) {
-              case 'navigation':
-                targetScale = 1.15;
-                break;
-              case 'cta':
-              case 'external':
-                targetScale = 1.25;
-                break;
-              case 'drag-ready':
-                targetScale = 1.35;
-                break;
-              case 'token-inspect':
-              case 'card-inspect':
-                targetScale = 1.48;
-                break;
-              case 'dragging':
-                targetScale = 0.78;
-                break;
-              case 'disabled':
-                targetScale = 0.92;
-                break;
-              default:
-                targetScale = 1;
-            }
-            s.scale += (targetScale - s.scale) * MOTION_TOKENS.cursor.lerpScale;
+            s.scale += dScale * MOTION_TOKENS.cursor.lerpScale;
             const skewAngle =
               presentation.mode === 'card-inspect' && !reducedMotion
                 ? ' perspective(120px) rotateY(-10deg) rotateX(6deg)'
@@ -107,6 +119,19 @@ export const ContextCursor: React.FC = () => {
               s.scale + stretch * 0.35
             ).toFixed(3)})${skewAngle}`;
           }
+
+          const idleMs = performance.now() - lastActivityAt;
+          settled =
+            idleMs > 320 &&
+            Math.abs(dx) < 0.08 &&
+            Math.abs(dy) < 0.08 &&
+            Math.abs(dScale) < 0.005 &&
+            speed < 0.25;
+        }
+
+        if (settled) {
+          rafId = 0;
+          return;
         }
 
         rafId = requestAnimationFrame(tick);
@@ -115,17 +140,26 @@ export const ContextCursor: React.FC = () => {
       }
     };
 
+    const wakeLoop = () => {
+      lastActivityAt = performance.now();
+      scheduleTick();
+    };
+
     const onVisibility = () => {
-      if (document.visibilityState !== 'hidden' && !rafId) {
-        rafId = requestAnimationFrame(tick);
+      if (document.visibilityState !== 'hidden') {
+        wakeLoop();
       }
     };
 
     rafId = requestAnimationFrame(tick);
+    window.addEventListener('pointermove', wakeLoop, { passive: true });
+    window.addEventListener('pointerdown', wakeLoop, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', wakeLoop);
+      window.removeEventListener('pointerdown', wakeLoop);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [

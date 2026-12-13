@@ -142,6 +142,10 @@ export interface SceneDirectorTelemetry {
   viewportMode: string;
   renderingMetrics?: {
     qualityTier: string;
+    performanceProfile?: string;
+    activeDpr?: number;
+    adaptationsCount?: number;
+    visibilityPaused?: boolean;
     drawCalls: number;
     triangles: number;
     geometries: number;

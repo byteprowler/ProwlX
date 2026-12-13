@@ -48,13 +48,13 @@ export const AssetNameTransition: React.FC<AssetNameTransitionProps> = ({
   }, [assetKey, orderIndex]);
 
   if (reducedMotion || !hasChangedRef.current) {
-    return <span className={cn('inline-block overflow-hidden', className)}>{children}</span>;
+    return <span className={cn('inline-block align-baseline', className)}>{children}</span>;
   }
 
   const offset = dirRef.current * 14;
 
   return (
-    <span className={cn('inline-block overflow-hidden align-baseline', className)}>
+    <span className={cn('inline-block align-baseline [clip-path:inset(0)]', className)}>
       <motion.span
         key={assetKey}
         initial={

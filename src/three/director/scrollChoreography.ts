@@ -25,6 +25,15 @@ function smoothstep01(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
+let _cachedInputKey = '';
+let _cachedResult: ScrollChoreographyState | null = null;
+let _cachedAtMs = 0;
+
+export function invalidateScrollChoreographyCache(): void {
+  _cachedInputKey = '';
+  _cachedResult = null;
+}
+
 /**
  * Pure, deterministic bidirectional scroll solver.
  * Produces the exact same (fromScene, toScene, transitionProgress, primaryScene)
@@ -40,12 +49,26 @@ export function evaluateScrollChoreography(params: {
   const { pathname, sectionElements, prevScrollY, prevDirection } = params;
   const vh = Math.max(1, window.innerHeight);
   const scrollY = window.scrollY;
-  const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
+  const scrollHeight = document.documentElement.scrollHeight;
+  const maxScroll = Math.max(1, scrollHeight - vh);
   const normalizedScroll = Math.max(0, Math.min(1, scrollY / maxScroll));
 
   const deltaY = scrollY - prevScrollY;
   const scrollDirection: ScrollDirection =
     Math.abs(deltaY) > 0.5 ? (deltaY > 0 ? 'down' : 'up') : prevDirection;
+
+  const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
+  const cacheKey = `${pathname}|${Math.round(scrollY * 2)}|${vh}|${scrollHeight}|${scrollDirection}`;
+  if (_cachedResult && _cachedInputKey === cacheKey && nowMs - _cachedAtMs < 350) {
+    return _cachedResult;
+  }
+
+  const commit = (res: ScrollChoreographyState): ScrollChoreographyState => {
+    _cachedInputKey = cacheKey;
+    _cachedResult = res;
+    _cachedAtMs = nowMs;
+    return res;
+  };
 
   const routeBase = resolveRouteBaseScene(pathname);
 
@@ -60,7 +83,7 @@ export function evaluateScrollChoreography(params: {
       if (footerRect.top < enterStart) {
         const rawT = (enterStart - footerRect.top) / Math.max(80, enterStart - enterEnd);
         const progress = smoothstep01(rawT);
-        return {
+        return commit({
           route: pathname,
           primaryScene: progress >= 0.5 ? 'footer' : routeBase,
           fromScene: routeBase,
@@ -70,11 +93,11 @@ export function evaluateScrollChoreography(params: {
           normalizedScroll,
           scrollY,
           activeTransitionCount: progress > 0.001 && progress < 0.999 ? 1 : 0,
-        };
+        });
       }
     }
 
-    return {
+    return commit({
       route: pathname,
       primaryScene: routeBase,
       fromScene: routeBase,
@@ -84,7 +107,7 @@ export function evaluateScrollChoreography(params: {
       normalizedScroll,
       scrollY,
       activeTransitionCount: 0,
-    };
+    });
   }
 
   // Home page multi-section continuous choreography
@@ -105,7 +128,7 @@ export function evaluateScrollChoreography(params: {
   }
 
   if (activeSections.length === 0) {
-    return {
+    return commit({
       route: pathname,
       primaryScene: 'hero',
       fromScene: 'hero',
@@ -115,12 +138,12 @@ export function evaluateScrollChoreography(params: {
       normalizedScroll,
       scrollY,
       activeTransitionCount: 0,
-    };
+    });
   }
 
   // At top of page, strictly return pure hero without residual scroll offsets
   if (scrollY <= 4) {
-    return {
+    return commit({
       route: pathname,
       primaryScene: activeSections[0].id,
       fromScene: activeSections[0].id,
@@ -130,7 +153,7 @@ export function evaluateScrollChoreography(params: {
       normalizedScroll,
       scrollY,
       activeTransitionCount: 0,
-    };
+    });
   }
 
   const anchorY = vh * 0.45;
@@ -147,7 +170,7 @@ export function evaluateScrollChoreography(params: {
       const enterEnd = Math.max(vh * 0.44, vh - next.height * 0.82);
 
       if (next.top >= enterStart) {
-        return {
+        return commit({
           route: pathname,
           primaryScene: curr.id,
           fromScene: curr.id,
@@ -157,13 +180,13 @@ export function evaluateScrollChoreography(params: {
           normalizedScroll,
           scrollY,
           activeTransitionCount: 0,
-        };
+        });
       }
 
       if (next.top > enterEnd) {
         const rawT = (enterStart - next.top) / Math.max(40, enterStart - enterEnd);
         const t = smoothstep01(rawT);
-        return {
+        return commit({
           route: pathname,
           primaryScene: t < 0.5 ? curr.id : 'footer',
           fromScene: curr.id,
@@ -173,10 +196,10 @@ export function evaluateScrollChoreography(params: {
           normalizedScroll,
           scrollY,
           activeTransitionCount: t > 0.001 && t < 0.999 ? 1 : 0,
-        };
+        });
       }
 
-      return {
+      return commit({
         route: pathname,
         primaryScene: 'footer',
         fromScene: 'footer',
@@ -186,7 +209,7 @@ export function evaluateScrollChoreography(params: {
         normalizedScroll,
         scrollY,
         activeTransitionCount: 0,
-      };
+      });
     }
 
     const boundary = (curr.bottom + next.top) * 0.5;
@@ -196,7 +219,7 @@ export function evaluateScrollChoreography(params: {
     );
 
     if (anchorY < boundary - bandHalf) {
-      return {
+      return commit({
         route: pathname,
         primaryScene: curr.id,
         fromScene: curr.id,
@@ -206,13 +229,13 @@ export function evaluateScrollChoreography(params: {
         normalizedScroll,
         scrollY,
         activeTransitionCount: 0,
-      };
+      });
     }
 
     if (anchorY <= boundary + bandHalf) {
       const rawT = (anchorY - (boundary - bandHalf)) / Math.max(1, bandHalf * 2);
       const t = smoothstep01(rawT);
-      return {
+      return commit({
         route: pathname,
         primaryScene: t < 0.5 ? curr.id : next.id,
         fromScene: curr.id,
@@ -222,12 +245,12 @@ export function evaluateScrollChoreography(params: {
         normalizedScroll,
         scrollY,
         activeTransitionCount: t > 0.001 && t < 0.999 ? 1 : 0,
-      };
+      });
     }
   }
 
   const last = activeSections[activeSections.length - 1];
-  return {
+  return commit({
     route: pathname,
     primaryScene: last.id,
     fromScene: last.id,
@@ -237,5 +260,5 @@ export function evaluateScrollChoreography(params: {
     normalizedScroll,
     scrollY,
     activeTransitionCount: 0,
-  };
+  });
 }

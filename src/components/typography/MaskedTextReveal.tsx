@@ -141,7 +141,7 @@ export const MaskedTextReveal: React.FC<MaskedTextRevealProps> = ({
           <React.Fragment key={`${word}-${idx}`}>
             <span
               aria-hidden="true"
-              className="inline-block overflow-hidden align-baseline"
+              className="inline-block align-baseline [clip-path:inset(0)]"
             >
               <motion.span
                 className={`inline-block will-change-transform ${segmentClassName}`}
@@ -189,7 +189,7 @@ export const MaskedTextReveal: React.FC<MaskedTextRevealProps> = ({
         <React.Fragment key={`${word}-${wIdx}`}>
           <span
             aria-hidden="true"
-            className="inline-block overflow-hidden whitespace-nowrap align-baseline"
+            className="inline-block whitespace-nowrap align-baseline [clip-path:inset(0)]"
           >
             {Array.from(word).map((ch, cIdx) => {
               const charIndex = runningIdx++;

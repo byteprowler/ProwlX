@@ -20,7 +20,7 @@ import {
   RenderingQualityTier,
 } from '@/src/three/qualityTiers';
 import { updateShaderUniforms } from '@/src/three/shaders/materialShaders';
-import { getSceneViewportProfile } from '@/src/three/responsiveScene';
+import { SceneViewportProfile } from '@/src/three/responsiveScene';
 import {
   applyRouteTransitionArc,
   blendTransformPoses,
@@ -43,6 +43,7 @@ interface CardRigRefs {
   selectionGroup: THREE.Group | null;
   hoverGroup: THREE.Group | null;
   dragGroup: THREE.Group | null;
+  backMesh: THREE.Mesh | null;
   frontMat: THREE.Material | null;
 }
 
@@ -62,7 +63,10 @@ interface GiftCards3DProps {
   draggedAssetRef: React.MutableRefObject<AssetIdentifier | null>;
   onStartDirectDrag: (id: GiftCardAssetId, clientX: number, clientY: number) => void;
   onHoverAsset: (id: GiftCardAssetId, hovered: boolean) => void;
-  isSoftwareGl: boolean;
+  viewportProfileRef: React.MutableRefObject<SceneViewportProfile>;
+  elapsedRef: React.MutableRefObject<number>;
+  secondaryUpdateStride: 1 | 2;
+  pausedForDrawer?: boolean;
   qualityTier: RenderingQualityTier;
 }
 
@@ -141,6 +145,7 @@ const SinglePhysicalCard: React.FC<{
   tierConfig: QualityTierConfig;
   maxAnisotropy: number;
   registerFrontMat: (mat: THREE.Material | null) => void;
+  backMeshRef?: React.Ref<THREE.Mesh>;
 }> = ({
   product,
   visualDef,
@@ -150,6 +155,7 @@ const SinglePhysicalCard: React.FC<{
   tierConfig,
   maxAnisotropy,
   registerFrontMat,
+  backMeshRef,
 }) => {
   const { frontMap, backMap } = useMemo(
     () => getCachedGiftCardTextureSet(product, tierConfig, maxAnisotropy),
@@ -170,14 +176,21 @@ const SinglePhysicalCard: React.FC<{
         : 0.05;
 
   const mats = useMemo(() => {
-    const rimMat = new THREE.MeshPhysicalMaterial({
-      color: material.rimColor,
-      metalness: 0.42,
-      roughness: 0.34,
-      clearcoat: 0.24,
-      clearcoatRoughness: 0.28,
-      envMapIntensity: material.envMapIntensity + 0.08,
-    });
+    const rimMat = tierConfig.enableBackClearcoat
+      ? new THREE.MeshPhysicalMaterial({
+          color: material.rimColor,
+          metalness: 0.42,
+          roughness: 0.34,
+          clearcoat: 0.24,
+          clearcoatRoughness: 0.28,
+          envMapIntensity: material.envMapIntensity + 0.08,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: material.rimColor,
+          metalness: 0.44,
+          roughness: 0.32,
+          envMapIntensity: material.envMapIntensity + 0.08,
+        });
 
     const isPearl =
       material.surfaceFinish === 'pearl-satin' || material.surfaceFinish === 'gloss-pearl';
@@ -195,17 +208,27 @@ const SinglePhysicalCard: React.FC<{
       envMapIntensity: material.envMapIntensity,
     });
 
-    const backMat = new THREE.MeshPhysicalMaterial({
-      map: backMap,
-      bumpMap: tierConfig.enableNormalMaps ? finishMaps.bumpMap : null,
-      bumpScale: 0.0035,
-      roughnessMap: tierConfig.enableRoughnessMaps ? finishMaps.backRoughnessMap : null,
-      metalness: 0.04,
-      roughness: 0.74,
-      clearcoat: 0.1,
-      clearcoatRoughness: 0.42,
-      envMapIntensity: 0.3,
-    });
+    const backMat = tierConfig.enableBackClearcoat
+      ? new THREE.MeshPhysicalMaterial({
+          map: backMap,
+          bumpMap: tierConfig.enableNormalMaps ? finishMaps.bumpMap : null,
+          bumpScale: 0.0035,
+          roughnessMap: tierConfig.enableRoughnessMaps ? finishMaps.backRoughnessMap : null,
+          metalness: 0.04,
+          roughness: 0.74,
+          clearcoat: 0.1,
+          clearcoatRoughness: 0.42,
+          envMapIntensity: 0.3,
+        })
+      : new THREE.MeshStandardMaterial({
+          map: backMap,
+          bumpMap: tierConfig.enableNormalMaps ? finishMaps.bumpMap : null,
+          bumpScale: 0.0035,
+          roughnessMap: tierConfig.enableRoughnessMaps ? finishMaps.backRoughnessMap : null,
+          metalness: 0.04,
+          roughness: 0.74,
+          envMapIntensity: 0.3,
+        });
 
     return { rimMat, frontMat, backMat };
   }, [material, frontMap, backMap, finishMaps, tierConfig]);
@@ -235,6 +258,7 @@ const SinglePhysicalCard: React.FC<{
       <mesh geometry={slabGeo} material={mats.rimMat} />
       <mesh geometry={faceGeo} position={[0, 0, faceOffset]} material={mats.frontMat} />
       <mesh
+        ref={backMeshRef}
         geometry={faceGeo}
         position={[0, 0, -faceOffset]}
         rotation={[0, Math.PI, 0]}
@@ -260,14 +284,18 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
   draggedAssetRef,
   onStartDirectDrag,
   onHoverAsset,
-  isSoftwareGl,
+  viewportProfileRef,
+  elapsedRef,
+  secondaryUpdateStride,
+  pausedForDrawer = false,
   qualityTier,
 }) => {
-  const { camera, size, gl } = useThree();
+  const { camera, gl } = useThree();
   const cards = BUSINESS_CONFIG.giftCards;
   const rigMapRef = useRef<Record<string, CardRigRefs>>({});
   const rigInitializedRef = useRef<Record<string, boolean>>({});
   const tapPulseMapRef = useRef<Record<string, number>>({});
+  const frameTickRef = useRef(0);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const tierConfig = useMemo(() => getQualityTierConfig(qualityTier), [qualityTier]);
@@ -300,6 +328,21 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
     };
   }, [slabGeo, faceGeo]);
 
+  // Reusable mutable context object — zero per-frame object spread allocations
+  const evalCtxRef = useRef<SceneEvalContext>({
+    scene: 'hero',
+    selectedAsset,
+    exchangeDirection,
+    selectedCardId,
+    cardFlipped,
+    heroActionFocus: null,
+    pointer: { x: 0, y: 0 },
+    profile: viewportProfileRef.current,
+    zones: protectedZonesRef.current,
+    elapsed: 0,
+    scrollProgress: 0,
+  });
+
   useEffect(() => {
     if (document.documentElement.classList.contains('prowlx-cursor-ready')) {
       document.body.style.cursor = '';
@@ -319,60 +362,70 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         selectionGroup: null,
         hoverGroup: null,
         dragGroup: null,
+        backMesh: null,
         frontMat: null,
       };
     }
     return rigMapRef.current[id];
   };
 
-  useFrame((state, rawDelta) => {
+  useFrame((_, rawDelta) => {
+    if (pausedForDrawer) return;
     const delta = Math.min(rawDelta, 0.05);
-    const elapsed = state.clock.getElapsedTime();
-    const profile = getSceneViewportProfile(size.width, size.height, isSoftwareGl);
+    const elapsed = elapsedRef.current;
+    const profile = viewportProfileRef.current;
     const choreo = choreographyRef.current;
+    frameTickRef.current++;
 
-    const sharedEval: Omit<SceneEvalContext, 'scene'> = {
-      selectedAsset,
-      exchangeDirection,
-      selectedCardId,
-      cardFlipped,
-      heroActionFocus: heroActionFocusRef.current,
-      pointer: pointerRef.current,
-      profile,
-      zones: protectedZonesRef.current,
-      elapsed,
-      scrollProgress: scrollProgressRef.current,
-    };
+    const evalCtx = evalCtxRef.current;
+    evalCtx.selectedAsset = selectedAsset;
+    evalCtx.exchangeDirection = exchangeDirection;
+    evalCtx.selectedCardId = selectedCardId;
+    evalCtx.cardFlipped = cardFlipped;
+    evalCtx.heroActionFocus = heroActionFocusRef.current;
+    evalCtx.pointer = pointerRef.current;
+    evalCtx.profile = profile;
+    evalCtx.zones = protectedZonesRef.current;
+    evalCtx.elapsed = elapsed;
+    evalCtx.scrollProgress = scrollProgressRef.current;
 
     const isBlending =
       choreo.fromScene !== choreo.toScene && choreo.transitionProgress > 0.0005;
 
-    for (const card of cards) {
+    for (let idx = 0; idx < cards.length; idx++) {
+      const card = cards[idx];
       const rig = rigMapRef.current[card.id];
-      if (!rig?.sceneGroup) continue;
+      const sg = rig?.sceneGroup;
+      if (!rig || !sg) continue;
 
-      const poseA = resolveCardScenePose(
-        card.id,
-        { ...sharedEval, scene: choreo.fromScene },
-        camera
-      );
-      const visualDef =
-        GIFT_CARD_VISUAL_ASSETS[card.id] ?? GIFT_CARD_VISUAL_ASSETS.apple;
-      const phase = getAssetPhase(card.id);
+      evalCtx.scene = choreo.fromScene;
+      const poseA = resolveCardScenePose(card.id, evalCtx, camera);
       const interaction = getAssetInteractionState('card', card.id);
       const isSelected = card.id === selectedCardId;
 
-      const rawTargetPose = isBlending
-        ? blendTransformPoses(
-            poseA,
-            resolveCardScenePose(
-              card.id,
-              { ...sharedEval, scene: choreo.toScene },
-              camera
-            ),
-            choreo.transitionProgress
-          )
-        : poseA;
+      // Fast cull offstage cards completely on crypto-only pages & sections
+      if (
+        !isSelected &&
+        !isBlending &&
+        !poseA.visible &&
+        !sg.visible &&
+        interaction.hoverAmount < 0.002 &&
+        rigInitializedRef.current[card.id]
+      ) {
+        continue;
+      }
+
+      const visualDef =
+        GIFT_CARD_VISUAL_ASSETS[card.id] ?? GIFT_CARD_VISUAL_ASSETS.apple;
+      const phase = getAssetPhase(card.id);
+
+      let rawTargetPose = poseA;
+      if (isBlending) {
+        evalCtx.scene = choreo.toScene;
+        const poseB = resolveCardScenePose(card.id, evalCtx, camera);
+        rawTargetPose = blendTransformPoses(poseA, poseB, choreo.transitionProgress);
+      }
+
       const targetPose =
         isBlending && choreo.transitionOwner === 'route'
           ? applyRouteTransitionArc(
@@ -391,27 +444,29 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         draggedAssetRef.current.id === card.id;
 
       const hoverTarget = isHovered && !isDragged ? 1 : 0;
-      interaction.hoverAmount = THREE.MathUtils.damp(
-        interaction.hoverAmount,
-        hoverTarget,
-        10.5,
-        delta
-      );
+      if (hoverTarget > 0 || interaction.hoverAmount > 0.001) {
+        interaction.hoverAmount = THREE.MathUtils.damp(
+          interaction.hoverAmount,
+          hoverTarget,
+          10.5,
+          delta
+        );
+      } else {
+        interaction.hoverAmount = 0;
+      }
 
-      const tapPulse = THREE.MathUtils.damp(
-        tapPulseMapRef.current[card.id] ?? 0,
-        0,
-        7.5,
-        delta
-      );
+      const prevPulse = tapPulseMapRef.current[card.id] ?? 0;
+      const tapPulse =
+        prevPulse > 0.002 ? THREE.MathUtils.damp(prevPulse, 0, 7.5, delta) : 0;
       tapPulseMapRef.current[card.id] = tapPulse > 0.002 ? tapPulse : 0;
 
-      // Drive laminated finish shader sweep cleanly on hover/drag/tap
-      const activeShaderLevel = Math.min(
-        1,
-        interaction.hoverAmount + (isDragged ? 0.7 : 0) + tapPulse * 0.55
-      );
-      updateShaderUniforms(rig.frontMat, elapsed + phase, activeShaderLevel, isSelected);
+      if (sg.visible && rig.frontMat?.userData?.shaderUniforms) {
+        const activeShaderLevel = Math.min(
+          1,
+          interaction.hoverAmount + (isDragged ? 0.7 : 0) + tapPulse * 0.55
+        );
+        updateShaderUniforms(rig.frontMat, elapsed + phase, activeShaderLevel, isSelected);
+      }
 
       if (!interaction.isDragging) {
         const decay = Math.exp(-5.4 * delta);
@@ -428,24 +483,16 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
           interaction.velRotX *= decay;
           interaction.velRotY *= decay;
         }
-        if (targetPose.inspectionWeight < 0.15) {
-          interaction.dragRotX = THREE.MathUtils.damp(
-            interaction.dragRotX,
-            0,
-            4.2,
-            delta
-          );
-          interaction.dragRotY = THREE.MathUtils.damp(
-            interaction.dragRotY,
-            0,
-            4.2,
-            delta
-          );
+        if (
+          targetPose.inspectionWeight < 0.15 &&
+          (Math.abs(interaction.dragRotX) > 0.001 || Math.abs(interaction.dragRotY) > 0.001)
+        ) {
+          interaction.dragRotX = THREE.MathUtils.damp(interaction.dragRotX, 0, 4.2, delta);
+          interaction.dragRotY = THREE.MathUtils.damp(interaction.dragRotY, 0, 4.2, delta);
         }
       }
 
       // Layer 1: Scene-controlled base transformation
-      const sg = rig.sceneGroup;
       if (!rigInitializedRef.current[card.id]) {
         rigInitializedRef.current[card.id] = true;
         sg.position.set(targetPose.x, targetPose.y, targetPose.z);
@@ -470,58 +517,84 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
         sg.visible = targetPose.visible || nextScale > 0.075;
       }
 
+      if (!sg.visible) {
+        continue;
+      }
+
+      const isPrimaryFocus =
+        isSelected || isHovered || isDragged || targetPose.inspectionWeight >= 0.25;
+      const shouldUpdateSecondary =
+        isPrimaryFocus ||
+        secondaryUpdateStride === 1 ||
+        (frameTickRef.current + idx) % secondaryUpdateStride === 0;
+
       // Layer 2: Ambient organic float/sway
-      if (rig.ambientGroup) {
+      if (rig.ambientGroup && shouldUpdateSecondary) {
         const ag = rig.ambientGroup;
         const dragAtten = isDragged ? 0.12 : 1 - interaction.hoverAmount * 0.65;
         const ambW = targetPose.ambientWeight * dragAtten;
-        const speedMul = 0.8 + (phase % 1.0) * 0.35;
-        ag.position.y = Math.sin(elapsed * (0.58 * speedMul) + phase) * 0.07 * ambW;
-        ag.position.x = Math.cos(elapsed * (0.42 * speedMul) + phase) * 0.04 * ambW;
-        ag.rotation.y =
-          Math.sin(elapsed * (0.46 * speedMul) + phase) *
-          visualDef.interaction.idleSwayAmplitude *
-          ambW;
+        if (ambW > 0.001) {
+          const speedMul = 0.8 + (phase % 1.0) * 0.35;
+          ag.position.y = Math.sin(elapsed * (0.58 * speedMul) + phase) * 0.07 * ambW;
+          ag.position.x = Math.cos(elapsed * (0.42 * speedMul) + phase) * 0.04 * ambW;
+          ag.rotation.y =
+            Math.sin(elapsed * (0.46 * speedMul) + phase) *
+            visualDef.interaction.idleSwayAmplitude *
+            ambW;
+        } else {
+          ag.position.set(0, 0, 0);
+          ag.rotation.set(0, 0, 0);
+        }
       }
 
       // Layer 3: Selection focus emphasis
       if (rig.selectionGroup) {
         const selG = rig.selectionGroup;
         const selW = isSelected ? targetPose.inspectionWeight : 0;
-        const s = THREE.MathUtils.damp(selG.scale.x, 1 + 0.03 * selW, 8, delta);
-        selG.scale.setScalar(s);
+        const targetS = 1 + 0.03 * selW;
+        if (Math.abs(selG.scale.x - targetS) > 0.0005) {
+          const s = THREE.MathUtils.damp(selG.scale.x, targetS, 8, delta);
+          selG.scale.setScalar(s);
+        }
       }
 
       // Layer 4: Perspective-based Hover tilt, subtle elevation & depth pull + mobile tap pulse
       if (rig.hoverGroup) {
         const hg = rig.hoverGroup;
         const h = interaction.hoverAmount;
-        const hScale = THREE.MathUtils.damp(
-          hg.scale.x,
-          1 + 0.075 * h + 0.045 * tapPulse,
-          10.5,
-          delta
-        );
-        hg.scale.setScalar(hScale);
-        hg.position.y = THREE.MathUtils.damp(hg.position.y, 0.07 * h, 10.5, delta);
-        hg.position.z = THREE.MathUtils.damp(
-          hg.position.z,
-          0.22 * h + 0.16 * tapPulse,
-          10.5,
-          delta
-        );
-        hg.rotation.y = THREE.MathUtils.damp(
-          hg.rotation.y,
-          pointerRef.current.x * 0.28 * h,
-          10.5,
-          delta
-        );
-        hg.rotation.x = THREE.MathUtils.damp(
-          hg.rotation.x,
-          -pointerRef.current.y * 0.18 * h,
-          10.5,
-          delta
-        );
+        if (
+          h > 0.001 ||
+          tapPulse > 0.001 ||
+          Math.abs(hg.scale.x - 1) > 0.001 ||
+          Math.abs(hg.position.z) > 0.001
+        ) {
+          const hScale = THREE.MathUtils.damp(
+            hg.scale.x,
+            1 + 0.075 * h + 0.045 * tapPulse,
+            10.5,
+            delta
+          );
+          hg.scale.setScalar(hScale);
+          hg.position.y = THREE.MathUtils.damp(hg.position.y, 0.07 * h, 10.5, delta);
+          hg.position.z = THREE.MathUtils.damp(
+            hg.position.z,
+            0.22 * h + 0.16 * tapPulse,
+            10.5,
+            delta
+          );
+          hg.rotation.y = THREE.MathUtils.damp(
+            hg.rotation.y,
+            pointerRef.current.x * 0.28 * h,
+            10.5,
+            delta
+          );
+          hg.rotation.x = THREE.MathUtils.damp(
+            hg.rotation.x,
+            -pointerRef.current.y * 0.18 * h,
+            10.5,
+            delta
+          );
+        }
       }
 
       // Layer 5: User drag / inspection rotation
@@ -535,18 +608,28 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
               0,
               1
             );
-        dg.rotation.y = THREE.MathUtils.damp(
-          dg.rotation.y,
-          interaction.dragRotY * dragApplyWeight + tapPulse * 0.12,
-          12,
-          delta
-        );
-        dg.rotation.x = THREE.MathUtils.damp(
-          dg.rotation.x,
-          interaction.dragRotX * dragApplyWeight,
-          12,
-          delta
-        );
+        const targetY = interaction.dragRotY * dragApplyWeight + tapPulse * 0.12;
+        const targetX = interaction.dragRotX * dragApplyWeight;
+        if (
+          Math.abs(dg.rotation.y - targetY) > 0.0005 ||
+          Math.abs(dg.rotation.x - targetX) > 0.0005
+        ) {
+          dg.rotation.y = THREE.MathUtils.damp(dg.rotation.y, targetY, 12, delta);
+          dg.rotation.x = THREE.MathUtils.damp(dg.rotation.x, targetX, 12, delta);
+        }
+
+        if (rig.backMesh) {
+          const totalYaw =
+            Math.abs(sg.rotation.y) +
+            Math.abs(rig.ambientGroup?.rotation.y ?? 0) +
+            Math.abs(rig.hoverGroup?.rotation.y ?? 0) +
+            Math.abs(dg.rotation.y);
+          const totalPitch =
+            Math.abs(sg.rotation.x) +
+            Math.abs(rig.hoverGroup?.rotation.x ?? 0) +
+            Math.abs(dg.rotation.x);
+          rig.backMesh.visible = cardFlipped || totalYaw > 1.18 || totalPitch > 1.18;
+        }
       }
     }
   });
@@ -617,6 +700,9 @@ export const GiftCards3D: React.FC<GiftCards3DProps> = ({
                       maxAnisotropy={maxAnisotropy}
                       registerFrontMat={(mat) => {
                         rig.frontMat = mat;
+                      }}
+                      backMeshRef={(el) => {
+                        rig.backMesh = el;
                       }}
                     />
                   </group>

@@ -211,8 +211,8 @@ export const ExchangeTerminal: React.FC<ExchangeTerminalProps> = ({
 
   const directionDescriptor =
     exchangeDirection === 'sell'
-      ? `Selling ${selectedAsset} to ProwlX`
-      : `Buying ${selectedAsset} from ProwlX`;
+      ? `Selling ${assetConfig.name} to ProwlX`
+      : `Buying ${assetConfig.name} from ProwlX`;
 
   const hasAmountInput = cryptoAmount.trim().length > 0;
   const amountWithinBounds =
